@@ -64,13 +64,34 @@ do_func <- function() {
   tf <- tryCatch(microeco::trans_func$new(dataset = mt),
                  error = function(e) fail("func_object_failed", conditionMessage(e)))
   tryCatch(tf$cal_spe_func(prok_database = prok, fungi_database = fungi),
-           error = function(e) fail("func_cal_failed", conditionMessage(e)))
+           error = function(e) {
+             msg <- conditionMessage(e)
+             # When taxonomic names match nothing in the database, microeco surfaces an internal
+             # column-selection error; this is not a "calculation failure" but an annotation
+             # mismatch, so give a dedicated error code and an actionable hint.
+             if (grepl("undefined columns|subscript out of bounds|no.*match",
+                       msg, ignore.case = TRUE)) {
+               fail("func_no_match",
+                    sprintf("No taxonomic name in tax_table matches any entry in the %s database (original error: %s)",
+                            prok, msg),
+                    paste0("Check whether the genus/species spelling in tax_table matches the ", prok,
+                           " database; alternatively use func_faprotax2 (reference-tree inference) or another database."))
+             }
+             fail("func_cal_failed", msg)
+           })
   tryCatch(tf$cal_spe_func_perc(abundance_weighted = abundance_weighted),
            error = function(e) fail("func_perc_failed", conditionMessage(e)))
 
   written <- character()
   res <- tryCatch(as.data.frame(tf$res_spe_func_perc), error = function(e) NULL)
-  if (is.null(res)) fail("func_empty", "res_spe_func_perc is empty")
+  # With zero matches cal_spe_func may "succeed" but produce 0 columns; previously this raised
+  # undefined columns selected (unhandled) at res[, 1:min(8, ncol(res))] in preview.
+  if (is.null(res) || nrow(res) == 0L || ncol(res) == 0L) {
+    fail("func_no_match",
+         sprintf("The taxonomic annotation has no matching entry in the %s database; the function abundance table is empty (0 rows/0 columns).", prok),
+         paste0("Check whether the genus/species spelling in tax_table matches the ", prok,
+                " database; alternatively use func_faprotax2 (reference-tree inference) or another database."))
+  }
   rn <- rownames(res)
   written <- c(written, save_csv(res, file.path(outdir, sprintf("func_%s_perc.csv", prok))))
 
@@ -84,7 +105,7 @@ do_func <- function() {
   emit(list(ok = TRUE, tool = "func", dataset = x$path, files = written,
             prok_database = prok, fungi_database = fungi,
             n_samples = nrow(res), n_functions = ncol(res),
-            preview = head_df(res[, 1:min(8, ncol(res)), drop = FALSE]),
+            preview = head_df(res[, seq_len(min(8, ncol(res))), drop = FALSE]),
             code = sprintf('tf <- microeco::trans_func$new(dataset = mt)\ntf$cal_spe_func(prok_database = "%s", fungi_database = "%s")\ntf$cal_spe_func_perc(abundance_weighted = %s)\ntf$res_spe_func_perc\n',
                            prok, fungi, abundance_weighted)))
 }
@@ -243,6 +264,10 @@ do_func_tax4fun2 <- function() {
       msg <- conditionMessage(e)
       hint <- if (grepl("rep_fasta is missing", msg)) {
         "Tax4Fun2 predicts from 16S sequences: import the rep seqs (QIIME2 seqs.qza or a fasta) so dataset has rep_fasta."
+      } else if (grepl("blastn not found|makeblastdb|BLAST", msg, ignore.case = TRUE)) {
+        paste0("BLAST+ could not start (blastn/makeblastdb missing or missing DLLs). ",
+               "Point blast_tool_path at a working NCBI BLAST+ bin directory, ",
+               "or use func / func_faprotax2 instead.")
       } else if (mapped) {
         "Path contained non-ASCII characters and was auto-mapped to an ASCII junction; if it still fails, move the reference/temp folders to a plain-English path."
       } else NULL

@@ -10,7 +10,7 @@
 
 本仓库是应用的配套仓库，提供 **agent skill**、**教程**、**参考文档** 和 **示例**。应用源码在 [`microecoshiny`](https://github.com/ChiLiubio/microecoshiny)。
 
-> **状态：** MecoToolkit 仍在开发中（v0.4.x；skill manifest 当前为 0.4.8）。桌面界面可用于日常分析；skill 的 JSON schema 仍可能在小版本间增加字段，若要构建自动化，请固定 commit。
+> **状态：** MecoToolkit 仍在开发中（v0.4.x）。桌面界面可用于日常分析；skill 的 JSON schema 仍可能在小版本间增加字段，若要构建自动化，请固定 commit。
 
 ---
 
@@ -18,7 +18,7 @@
 
 - **一套界面覆盖四个组学方向。** 扩增子（16S/18S/ITS）、代谢组、转录组（RNA-seq）、宏基因组，以及它们之间的联合分析。
 - **无需安装 R。** 安装包自带 R、便携 Julia 和核心 R 包；首次启动即可使用。可选方法可能首次使用时下载额外包或参考数据库。
-- **默认本地运行。** 导入、计算和绘图都在本机完成。少数功能使用网络：使用情况遥测（默认开启）、更新检查、内容推送、可选参考数据库下载、模型目录、知识库检索、可选的用户资料/留言板，以及使用你自己的 API key 配置的 AI 助手。详见[隐私与网络](#隐私与网络)。
+- **默认本地运行。** 导入、计算和绘图都在本机完成。少数功能使用网络：更新检查、内容推送、可选参考数据库下载、模型目录、知识库检索、可选的用户资料/留言板，以及使用你自己的 API key 配置的 AI 助手。
 - **不是黑盒。** 在模块标题栏打开 *Generate code*，每个导出的表或图旁边都会写入一个 `.R` 文件，包含产生该结果的完整调用和参数。
 - **双语界面。** 界面可在英语和中文之间切换，安装器也会让你先选语言。
 - **Agent 可用。** [`skill/mecotoolkit/`](skill/mecotoolkit/) 中的 skill 把同一套 R 内核以无界面、JSON 驱动的方式交给 AI Agent，无需打开 GUI。使用指南见 [skill/mecotoolkit/README.md](skill/mecotoolkit/README.md)。
@@ -59,19 +59,16 @@ MecoToolkit/
 
 1. **下载**：从 **[mecotoolkit.com](https://mecotoolkit.com)** 下载最新的 Windows x64 安装包。
 2. **运行安装器**：默认按当前用户安装，可选择安装目录，并选择界面语言（英语或中文）。
-3. **启动 MecoToolkit**：无需安装 R 或 Julia，两者已随应用打包；不包含 RStudio。
-4. **加载内置示例数据**：在 *Import* 模块中先确认环境正常，再导入自己的数据。
-5. **保持更新**：应用启动时会检查更新，最新安装包始终在官网。
 
-由于打包了 R、Julia 和核心分析包，安装包明显大于普通 R 包（约 700–800 MB），首次启动也会比后续启动慢；可选包和参考数据库可能首次使用时下载。
-
-**系统要求：** Windows 10 或 11，64 位。当前公开安装包仅面向 Windows x64；底层 Shiny 应用可从 GitHub 安装并在任何有 R 的平台上运行，但 macOS/Linux 桌面安装包尚未发布。无界面 skill 的跨平台说明见 [skill/mecotoolkit/README.md](skill/mecotoolkit/README.md)。
+**系统要求：** Windows 10 或 11，64 位。当前公开安装包仅面向 Windows x64；macOS/Linux 桌面安装包尚未发布。无界面 skill 的跨平台说明见 [skill/mecotoolkit/README.md](skill/mecotoolkit/README.md)。
 
 ---
 
 ## Agent skill
 
 无界面 skill 位于 [`skill/mecotoolkit/`](skill/mecotoolkit/)，把同一套分析内核以 JSON 驱动的方式交给 AI Agent。使用指南（英文）见 [skill/mecotoolkit/README.md](skill/mecotoolkit/README.md)，包含 Python 前置条件、安装、`MECOTOOLKIT_HOME` / `MECOTOOLKIT_RSCRIPT`、`doctor`/`probe`、JSON 契约、状态文件、错误码和排障。
+
+如果你使用 WorkBuddy（中国大陆用户），也可以在技能部分搜索 `mecotoolkit` 直接安装使用。
 
 skill 是 GUI 的子集；未实现的方法返回 `decision_required(not_implemented)`，不会近似替代。
 
@@ -98,11 +95,9 @@ GUI 是参考实现。无界面 skill 覆盖有文档的子集，逐项对比与
 | 代谢组 | 差异代谢物、PCA/PLS-DA/OPLS-DA、KEGG 通路映射与富集 |
 | 代谢组 × 微生物组 | MetOrigin 来源推断、代谢物–微生物网络、相关热图 |
 | 转录组 | 低表达过滤、VST、PCA；DESeq2、edgeR、limma-voom；GO/KEGG ORA 和 GSEA；WGCNA |
-| 宏基因组 | HUMAnN 功能谱；ASV–物种相关 |
+| 宏基因组 | HUMAnN 功能谱、Kraken 分类谱；ASV–物种相关 |
 | 多组学整合 | DIABLO/sPLS 特征选择、PLS-PM 路径模型 |
 | 基因组 | NCBI 基因组检索与下载、GBFF 注释与 KO 计数、本地 BLAST |
-
-可选方法会优雅降级。缺少包、Julia 后端或参考数据库时，工具会说明原因，并回退到受支持的实现或给出明确错误，不会静默产生不同结果。
 
 ---
 
@@ -128,48 +123,10 @@ GUI 是参考实现。无界面 skill 覆盖有文档的子集，逐项对比与
 | 系统发育树 | Newick；需要系统发育指标时使用 |
 | 代谢组 | 特征矩阵 + 带 KEGG/HMDB 标识的注释表 |
 | 转录组 | Count 矩阵、样本元数据、基因注释（CSV、TSV 或 XLSX） |
-| 宏基因组 | HUMAnN 功能谱 |
+| 宏基因组 | HUMAnN 功能谱、Kraken 分类谱 |
 | 基因组 | NCBI accession，或本地 GBFF 文件 |
 
 二进制 `.biom` 不直接读取；请先导出为 BIOM TSV。完整列要求和示例将在 `docs/`、`examples/` 发布后提供。
-
----
-
-## 隐私与网络
-
-MecoToolkit 的导入、计算和绘图默认在本机完成。以下功能使用网络：
-
-- **使用情况遥测（默认开启）：** 发送事件类型、模块/方法名、成功/失败、时间戳、会话 ID、随机设备 ID、应用/OS/R 版本；错误事件包含错误消息和堆栈。不上传数据表。源安装可通过 `app_config$telemetry$enabled = FALSE` 关闭；桌面版目前没有 UI 开关，可联系支持获取无遥测构建。
-- **更新检查、内容推送、模型目录：** 只发送当前版本或不发送数据。
-- **知识库云端检索：** 发送检索词；可设为 `local`。
-- **用户资料/留言板：** 只在你填写时发送姓名、单位、邮箱和留言内容。
-- **AI 助手：** 提示词和表/图上下文发送给你配置的模型提供商，不发送到 MecoToolkit 服务器；API key 保存在本地。
-- **参考数据库下载：** 只在你请求时从 `static.youxiangbio.com` 下载。
-
----
-
-## 常见问题
-
-**需要安装 R 吗？**
-不需要。MecoToolkit 自带 R 和 Julia。核心 R 包随应用提供；按需安装的包（如 `hypervolume`、OrgDb 注释）放在用户数据目录（如 `%APPDATA%\MecoToolkit\r-lib`），系统 R 看不到。
-
-**如何使用 agent skill？**
-见 [skill/mecotoolkit/README.md](skill/mecotoolkit/README.md)，包含前置条件、安装、运行时设置和示例。
-
-**支持 macOS/Linux 吗？**
-当前公开安装包面向 Windows x64。底层 Shiny 应用可在任何有 R 的平台上运行；原生 macOS/Linux 桌面安装包尚未发布。
-
-**可以离线使用吗？**
-核心流程可以。可选参考数据库、更新检查、内容推送、遥测、知识库检索、模型目录和 AI 助手需要网络。模型凭据保存在本地，不会发送到 MecoToolkit 服务器。
-
-**如何知道结果用了什么方法和参数？**
-打开 *Generate code*；每个导出都有配套 `.R` 文件，会话中也会保留参数日志。
-
-**遇到问题去哪里报告？**
-应用和安装问题：[microecoshiny issues](https://github.com/ChiLiubio/microecoshiny/issues)。引擎/方法问题：[microeco issues](https://github.com/ChiLiubio/microeco/issues)。skill、教程、文档问题：本仓库 issues。安全问题请按 [SECURITY.md](SECURITY.md) 私下报告，不要开公开 issue。
-
-**可以商用吗？**
-本仓库内容（skill、教程、文档）采用 CC BY 4.0，可商用但需署名。MecoToolkit 桌面应用对非商业个人学术研究免费；商业或企业部署需要商业授权。详见[许可](#许可)。
 
 ---
 

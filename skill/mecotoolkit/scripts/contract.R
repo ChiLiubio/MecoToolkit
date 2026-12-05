@@ -83,7 +83,10 @@ MEC_GUI_CONTRACT <- list(
   # ---- Null models: mod_nullmodel.r ----
   nullmodel = list(
     metrics = list(
-      values = c("betaNTI", "betaMPD", "NRI", "NTI", "NST", "Cscore"),
+      values = c("betaNTI", "betaMPD", "NRI", "NTI", "NST", "Cscore", "rcBray"),
+      # rcBray is provided separately by mod_skills_assembly in the GUI; this tool does not implement it yet.
+      # Classify it as not_implemented (not not_in_gui) so users do not think the GUI lacks this capability.
+      not_implemented_values = c("rcBray"),
       src = "mod_nullmodel.r: betaMPD/betaNTI/NRI/NTI/NST/Cscore tabs; rcBray is computed separately in mod_skills_assembly and is not in this tool"
     ),
     null_model = list(
@@ -313,6 +316,18 @@ contract_violations <- function(tool, req) {
         type = "not_in_gui", param = p, value = bad,
         allowed = allowed, src = spec[[p]]$src)
       next
+    }
+    # Value-level "not implemented": the value exists in the GUI but the current skill does not implement it.
+    # It must be reported as not_implemented, not not_in_gui (otherwise users think the GUI lacks the capability).
+    ni_vals <- spec[[p]]$not_implemented_values
+    if (length(ni_vals)) {
+      hit <- vals[tolower(vals) %in% tolower(ni_vals)]
+      if (length(hit)) {
+        out[[p]] <- list(
+          type = "not_implemented", param = p, value = hit,
+          allowed = allowed, src = spec[[p]]$src)
+        next
+      }
     }
     if (isFALSE(spec[[p]]$implemented)) {
       out[[p]] <- list(

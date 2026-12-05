@@ -23,7 +23,7 @@ The application ships with its own R runtime, so it installs like any other desk
 
 This repository is the companion to the application. It hosts the reusable, community-facing material around MecoToolkit: the **agent skill**, **tutorials**, **reference documentation** and **worked examples**. The application source itself lives in [`microecoshiny`](https://github.com/ChiLiubio/microecoshiny).
 
-> **Status.** MecoToolkit is under active development (v0.4.x; the skill manifest currently reports 0.4.8). The desktop interface is usable for day-to-day analysis; the agent skill's JSON schema may still gain fields between minor releases, so pin a commit if you build automation on top of it.
+> **Status.** MecoToolkit is under active development (v0.4.x). The desktop interface is usable for day-to-day analysis; the agent skill's JSON schema may still gain fields between minor releases, so pin a commit if you build automation on top of it.
 
 ---
 
@@ -31,7 +31,7 @@ This repository is the companion to the application. It hosts the reusable, comm
 
 - **One interface for four omics domains.** Amplicon data (16S/18S/ITS), metabolomics, transcriptomics (RNA-seq) and metagenomics, plus the joint analyses that connect them.
 - **No R installation.** The installer bundles an R runtime, a portable Julia, and the core R packages the analyses need. First launch is ready to use; optional methods may download extra packages or reference databases on first use.
-- **Local by default.** Import, computation and plotting run on your machine. A small number of features use the network: usage telemetry (on by default), update checks, content feeds, optional reference-database downloads, the model catalogue, knowledge-base search, the optional user profile/message board, and the AI assistant you configure with your own API key. See [Privacy and network access](#privacy-and-network-access).
+- **Local by default.** Import, computation and plotting run on your machine. A small number of features use the network: update checks, content feeds, optional reference-database downloads, the model catalogue, knowledge-base search, the optional user profile/message board, and the AI assistant you configure with your own API key.
 - **Not a black box.** Switch on *Generate code* in any module header, and every exported table or figure is written next to a companion `.R` file containing the exact call — parameters included — that produced it.
 - **Bilingual.** The interface switches between English and Chinese at runtime, and the installer lets you pick the language up front.
 - **Agent-ready.** The skill in [`skill/mecotoolkit/`](skill/mecotoolkit/) exposes the same R kernel to an AI agent as a headless, JSON-driven command line. No GUI needs to be open. See [its usage guide](skill/mecotoolkit/README.md).
@@ -98,13 +98,8 @@ The repository is being populated in stages. Contributions of tutorials and exam
 
 1. **Download** the latest Windows x64 installer from **[mecotoolkit.com](https://mecotoolkit.com)**.
 2. **Run the installer.** It installs per user by default, lets you choose the installation directory, and asks for a language (English or Chinese).
-3. **Launch MecoToolkit.** No R or Julia installation is required — both runtimes are bundled. RStudio is not included.
-4. **Load the built-in example data** from the *Import* module to confirm that everything works before bringing your own data.
-5. **Keep it current.** MecoToolkit checks for updates on launch; the latest installer is always available on the website.
 
-Because the R runtime, Julia and the core analysis packages are bundled, the installer is substantially larger than a typical R package (about 700–800 MB), and the first launch takes longer than subsequent ones while the runtime initialises. Optional packages and reference databases may download on first use.
-
-**Requirements:** Windows 10 or 11, 64-bit. Public installers currently target Windows x64. The underlying Shiny application can be installed from GitHub and run on any platform with R, but native macOS and Linux desktop builds are not yet published. The headless skill can also run on macOS/Linux with a system R; see [skill/mecotoolkit/README.md](skill/mecotoolkit/README.md).
+**Requirements:** Windows 10 or 11, 64-bit. Public installers currently target Windows x64. Native macOS and Linux desktop builds are not yet published. The headless skill can also run on macOS/Linux with a system R; see [skill/mecotoolkit/README.md](skill/mecotoolkit/README.md).
 
 ---
 
@@ -113,6 +108,8 @@ Because the R runtime, Julia and the core analysis packages are bundled, the ins
 The headless skill lives in [`skill/mecotoolkit/`](skill/mecotoolkit/). It exposes the same analysis kernel to an AI agent as a JSON-driven command line, so an agent can import data, run a workflow, and leave CSV, PNG and R outputs on disk without opening the GUI.
 
 See [skill/mecotoolkit/README.md](skill/mecotoolkit/README.md) for prerequisites, installation, `MECOTOOLKIT_HOME` / `MECOTOOLKIT_RSCRIPT` setup, the `doctor`/`probe` checks, the JSON contract, state files, error codes and troubleshooting.
+
+If you use WorkBuddy (for users in mainland China), you can also search for `mecotoolkit` in its Skills section and install it directly.
 
 The skill is a documented subset of the GUI; unsupported methods return `decision_required(not_implemented)` rather than approximating the result.
 
@@ -139,11 +136,9 @@ The GUI is the reference implementation. A headless skill covers a documented su
 | Metabolome | Differential metabolites, PCA/PLS-DA/OPLS-DA, KEGG pathway mapping and enrichment |
 | Metabolome × microbiome | MetOrigin origin inference, metabolite–microbe networks, correlation heatmaps |
 | Transcriptome | Low-expression filtering, VST, PCA; DESeq2, edgeR and limma-voom; GO/KEGG over-representation and GSEA; WGCNA |
-| Metagenome | HUMAnN functional profiles; ASV–species correlation against metagenomic data |
+| Metagenome | HUMAnN functional profiles and Kraken taxonomic profiles; ASV–species correlation against metagenomic data |
 | Multi-omics integration | DIABLO/sPLS with feature selection, PLS-PM path models |
 | Genome | NCBI genome search and download, GBFF annotation and KO counting, local BLAST |
-
-Optional methods degrade gracefully. If a suggested package, Julia backend or reference database is missing, the affected tool reports why and either falls back to a supported implementation or stops with a clear message — it does not silently produce a different result.
 
 ---
 
@@ -194,56 +189,12 @@ If a topic you need is missing, open an issue — tutorial requests are a useful
 | Phylogenetic tree | Newick, when phylogenetic metrics are required |
 | Metabolome | Feature matrix plus an annotation table with KEGG/HMDB identifiers |
 | Transcriptome | Count matrix, sample metadata and gene annotation (CSV, TSV or XLSX) |
-| Metagenome | HUMAnN functional profiles |
+| Metagenome | HUMAnN functional profiles and Kraken taxonomic profiles |
 | Genome | NCBI accessions, or local GBFF files |
 
 Exact column requirements and worked examples will live in `docs/` and `examples/` as those sections are published.
 
 Binary `.biom` files are not read directly; export them as a BIOM-exported TSV first.
-
----
-
-## Privacy and network access
-
-MecoToolkit runs import, computation and plotting locally. The following features use the network; the table lists what is sent so you can decide what to enable.
-
-| Feature | Default | Endpoint | What is sent | How to disable |
-|---|---|---|---|---|
-| Usage telemetry | On | `https://api.mecotoolkit.com/api/v1/telemetry/batch` | event type, module and method names, success/failure, timestamps, session ID, random device ID, app/OS/R version; error events include the error message and stack | Source installs: set `app_config$telemetry$enabled = FALSE` or clear `api_url` / `api_key`. Desktop builds do not currently expose a toggle in the UI; contact support for a telemetry-free build. |
-| Update check | On | `https://api.mecotoolkit.com/api/v1/update/check` | current app version | Set `app_config$update_ui$enabled = FALSE` in a source install; the desktop updater is controlled by the Electron shell |
-| Content feed | On | `https://api.mecotoolkit.com/api/v1/content/feed` | none (read-only) | Set `app_config$news$enabled = FALSE` |
-| Model catalogue | On | `https://api.mecotoolkit.com/api/v1/models/catalog` | none (read-only) | Clear `app_config$llm_catalog_source` |
-| Knowledge-base cloud search | Auto | `https://api.mecotoolkit.com/api/v1/kb/*` | search query | Set `app_config$kb_search_mode = "local"` |
-| User profile / message board | Available | `api.mecotoolkit.com` | name, affiliation, email and message content you provide | Leave the profile empty / do not use the message board |
-| AI assistant | Only when configured | your model provider | the prompt and the table/plot context you send | Do not configure a provider |
-| Reference databases | Only when requested | `static.youxiangbio.com` | none (download only) | Use local files or skip the optional method |
-
-Telemetry does not upload your data tables. Error events may include error messages and stack traces. The AI assistant sends prompts to the model provider you configure, not to MecoToolkit's servers; API keys are stored locally.
-
----
-
-## FAQ
-
-**Do I need to install R?**
-No. MecoToolkit bundles its own R runtime and Julia. Core R packages ship with the app; packages installed on demand (for example `hypervolume` or OrgDb annotations) live in the user data directory (such as `%APPDATA%\MecoToolkit\r-lib`) and are not visible to a system R installation.
-
-**How do I use the agent skill?**
-See [skill/mecotoolkit/README.md](skill/mecotoolkit/README.md) for prerequisites, installation, runtime setup and examples.
-
-**Does it run on macOS or Linux?**
-Public installers currently target Windows x64. The Shiny application underneath (`microecoshiny`) can be installed from GitHub and run on any platform with R; native macOS and Linux desktop builds are not yet published.
-
-**Can I work offline?**
-Yes for the core workflow. Some features need the network: optional reference-database downloads, update checks, content feeds, usage telemetry (on by default), knowledge-base cloud search, the model catalogue, and the AI assistant, which calls the model provider you configure with your own API key. Model credentials are stored locally and are never sent to MecoToolkit's servers. See [Privacy and network access](#privacy-and-network-access).
-
-**How do I know which method and parameters produced a result?**
-Turn on *Generate code*. Each export gets a companion `.R` file; parameter logs are also kept for the session.
-
-**Where should I report a problem?**
-Application bugs and installation issues: [microecoshiny issues](https://github.com/ChiLiubio/microecoshiny/issues). Engine or method questions: [microeco issues](https://github.com/ChiLiubio/microeco/issues). Skill, tutorial or documentation problems: the issues of this repository. Security issues: follow [SECURITY.md](SECURITY.md) and do not open a public issue.
-
-**Can I use it commercially?**
-The repository content (skill, tutorials and documentation) is CC BY 4.0 and may be used commercially with attribution. The MecoToolkit desktop application requires a commercial license for commercial or enterprise deployment. See [License](#license).
 
 ---
 

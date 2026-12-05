@@ -86,6 +86,8 @@ GUI values for `network_method`: `FlashWeave` / `SpiecEasi` / `sparcc` / `spearm
 
 `func` uses microeco's built-in database (the FAPROTAX 1.x table) and needs no network access; it is not FAPROTAX2. `func_faprotax2` is the GUI's reference-tree inference (Julia `FAPROTAX` package + official reference database), defaulting to `mode=taxonomy`, and sequence mode requires `rep_fasta`.
 
+`func` requires the genus/species names in `tax_table` to match the database; **zero matches return `func_no_match`** (with a hint to check spelling or switch to `func_faprotax2`), so no empty table is produced and `unhandled` is no longer raised.
+
 `func_tax4fun2` requires a 32 MB reference database. If it is missing, the skill does **not** download it by default; it returns `decision_required(reason:"datapack_required")`. Pass `auto_download:true` only after the user confirms. **`min_identity` is a percentage** (default 97, range 80–100), not a 0–1 fraction. A single call produces both the pathway and KO tables; `fri=true` additionally computes aFRI/rFRI. The `func_faprotax2` reference database is about 13 MB, and a missing database likewise returns `datapack_required`.
 
 **Two constraints for `niche`**: `taxa_level` and `taxa_name` must appear together (supplying only one raises `niche_object_failed`); the overlap is a taxa × taxa matrix, and with more than 5,000 taxa the skill skips it proactively and suggests running `preprocess(filter_thres)` first. `method_overlap` takes `pianka` (default) / `OMI` / `hypervolume` / `TPD` — **there is no `schoener`**.

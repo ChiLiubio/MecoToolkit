@@ -91,7 +91,7 @@ from the interface.
 
 | GUI capability | Source | Status |
 |---|---|---|
-| rcBray in `nullmodel` (`cal_rcbray`, with a separate null.model option) | `mod_nullmodel.r` / `mod_skills_assembly.r` | not implemented |
+| rcBray in `nullmodel` (`cal_rcbray`, with a separate null.model option) | `mod_nullmodel.r` / `mod_skills_assembly.r` | not implemented; requesting `metrics=["rcBray"]` returns `decision_required(reason:"not_implemented")` (not `not_in_gui`) |
 | Environmental-factor difference tests in `env` (`env diff_*`) | `mod_env.r` diff_p_adjust_method / diff_plot_type | not implemented |
 | Module comparison in `network` (`mn_dist_diff_method` / `mn_coh_diff_method`) | `mod_network.r` | not implemented |
 | `prep_method` / `tk_test` of `multiomics_integration` | `mod_multiomics_integration.r` | not verified |

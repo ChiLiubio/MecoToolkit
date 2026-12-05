@@ -180,7 +180,9 @@ The same error code may appear in several places; the table below lists its prim
 
 ### `func`
 
-`func_cal_failed` `func_empty` `func_object_failed` `func_perc_failed`
+`func_cal_failed` `func_empty` `func_object_failed` `func_perc_failed` `func_no_match`
+
+`func_no_match`: the taxonomic names in `tax_table` have no matching entry in the selected database (FAPROTAX / NJC19), and the function table is empty (0 rows / 0 columns). This is not a crash: check the genus/species name spelling, or switch to `func_faprotax2` (reference-tree inference). This case used to surface as `unhandled` (`undefined columns selected`) and is now fixed.
 
 ### `func_fr`
 

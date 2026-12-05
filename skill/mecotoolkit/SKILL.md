@@ -1,6 +1,6 @@
 ---
 name: mecotoolkit
-version: 0.4.8
+version: 0.4.9
 display_name: "MecoToolkit Multi-omics Analysis Kernel"
 display_name_en: "MecoToolkit Multi-omics Analysis Kernel"
 description: "Headless multi-omics analysis through the local MecoToolkit R kernel: microbiome (alpha/beta diversity, composition, core taxa, differential abundance, environmental factors, co-occurrence networks, null models, functional prediction, phylogeny, niche, machine learning, source tracking), metabolome (differential metabolites, PCA/PLS-DA/OPLS-DA, KEGG pathways, MetOrigin origin inference, metabolite-microbe interactions), transcriptome (QC/VST, DESeq2/edgeR/limma differential expression, GO/KEGG enrichment, WGCNA), metagenome HUMAnN import, multi-omics DIABLO/sPLS and PLS-PM, and NCBI genome download with GBFF annotation. Use when the user asks to analyze 16S/18S/ITS amplicon data, QIIME2 artifacts, feature tables, OTU/ASV or metabolome matrices, RNA-seq count matrices, or mentions MecoToolkit, microeco, microecoshiny, MetOrigin, WGCNA, or DIABLO. Run doctor on first use to validate the runtime; when no runtime is available the skill reports install guidance and never fabricates results."

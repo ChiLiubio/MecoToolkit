@@ -318,14 +318,17 @@ def main() -> int:
     check("diff GUI one-way anova is executable",
           r.get("ok") is True, f"{r.get('error')}/{r.get('message')}")
 
-    r = run("network", {"dataset": ds, "network_method": "spearman", "taxa_level": "Genus"},
+    # Use OTU level + loose thresholds to guarantee edges: these two assertions verify "backend and degraded marker",
+    # and should not fail spuriously because synthetic data correlates weakly and happens to have 0 edges (network_no_edge is a valid result).
+    r = run("network", {"dataset": ds, "network_method": "spearman", "taxa_level": "OTU",
+                        "cor_cut": 0.1, "p_thres": 0.1, "p_adjust": "none"},
             root / "gui_network", mec)
     check("network GUI spearman maps to COR",
           r.get("network_method") == "COR" and r.get("network_method_requested") == "spearman",
           f"{r.get('error')} {r.get('network_method')}")
     check("network spearman uses Julia (not the R fallback)",
-          r.get("backend") == "julia" and r.get("julia_used") == "spearman"
-          and r.get("degraded") is False,
+          r.get("ok") is True and r.get("backend") == "julia"
+          and r.get("julia_used") == "spearman" and r.get("degraded") is False,
           f"backend={r.get('backend')} julia_used={r.get('julia_used')} degraded={r.get('degraded')} error={r.get('error')}")
 
     # sparcc must be computed by Julia's SparCC package (the GUI implementation), not NetCoMi
@@ -341,8 +344,8 @@ def main() -> int:
         check("sparcc produced network tables", "network_nodes.csv" in names or "network_edges.csv" in names,
               str(names))
 
-    r = run("network", {"dataset": ds, "network_method": "spearman", "taxa_level": "Genus",
-                        "network_backend": "r"},
+    r = run("network", {"dataset": ds, "network_method": "spearman", "taxa_level": "OTU",
+                        "cor_cut": 0.1, "p_thres": 0.1, "p_adjust": "none", "network_backend": "r"},
             root / "gui_network_r", mec)
     check("network_backend=r explicitly downgrades and marks degraded",
           r.get("ok") is True and r.get("backend") == "r" and r.get("degraded") is True,
