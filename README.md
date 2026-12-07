@@ -19,11 +19,11 @@
 
 **MecoToolkit** is a desktop application for microbiome multi-omics analysis. It is the graphical front end of the [`microeco`](https://github.com/ChiLiubio/microeco) ecosystem: the same data structures and methods, plus a menu-driven interface and reproducible R code — without asking you to write R.
 
-The application ships with its own R runtime, so it installs like any other desktop program. Point it at a feature table, a metabolome matrix or an RNA-seq count table, and you can go from import to publication-ready figures through a menu-driven interface — or hand the same analysis to an AI agent through the skill in this repository.
+The application ships with its own R runtime and a portable Julia, so it installs like any other desktop program. Point it at a feature table, a metabolome matrix or an RNA-seq count table, and you can go from import and batch correction to publication-ready figures through a menu-driven interface — or hand the same analysis to an AI agent through the skill in this repository.
 
 This repository is the companion to the application. It hosts the reusable, community-facing material around MecoToolkit: the **agent skill**, **tutorials**, **reference documentation** and **worked examples**. The application source itself lives in [`microecoshiny`](https://github.com/ChiLiubio/microecoshiny).
 
-> **Status.** MecoToolkit is under active development (v0.4.x). The desktop interface is usable for day-to-day analysis; the agent skill's JSON schema may still gain fields between minor releases, so pin a commit if you build automation on top of it.
+> **Status.** MecoToolkit is under active development (v0.5.0). The desktop interface is usable for day-to-day analysis; the agent skill's JSON schema may still gain fields between minor releases, so pin a commit if you build automation on top of it. The skill reports whether it matches the app version through `doctor` and every tool response, and points to an update when they differ.
 
 ---
 
@@ -113,6 +113,16 @@ If you use WorkBuddy (for users in mainland China), you can also search for `mec
 
 The skill is a documented subset of the GUI; unsupported methods return `decision_required(not_implemented)` rather than approximating the result.
 
+### Version and compatibility
+
+The app and the skill are updated independently. `doctor` returns `versions` (`skill` / `app` / `relation` / `update_available`), and every tool response may carry `skill_update`:
+
+- The skill is older than the app (`skill_older`): tools or parameters of the newer app may be unavailable; update the skill from the skill marketplace first.
+- The skill is newer than the app (`skill_newer`): interfaces called by the skill may not exist in the older app; update the app or switch to a matching skill version.
+- Versions match or cannot be read (`equal` / `unknown`): no notice.
+
+An outdated skill usually still runs, but its results should not be described as "fully equivalent to the current GUI".
+
 ---
 
 ## Analysis coverage
@@ -121,18 +131,18 @@ The GUI is the reference implementation. A headless skill covers a documented su
 
 | Area | What you can do |
 |---|---|
-| Data preparation | Import QIIME2, BIOM-exported TSV, TSV/CSV and RDS/RData; filter, rarefy and normalise; aggregate samples or taxa; split by group; export tables and overview figures; reload a saved GUI session |
+| Data preparation | Import QIIME2, BIOM-exported TSV, TSV/CSV and RDS/RData; filter, rarefy and normalise; batch correction with ConQuR conditional quantile regression (Julia kernel, writes a new dataset); aggregate samples or taxa; split by group; export tables and overview figures; reload a saved GUI session |
 | Alpha diversity | Observed, Chao1, ACE, Shannon, Simpson, Pielou, InvSimpson, Fisher and Coverage (9 metrics), plus PD, with group-wise tests and rarefaction curves |
 | Beta diversity | Bray–Curtis, Jaccard, weighted and unweighted UniFrac, Aitchison; PCoA and NMDS; PERMANOVA, ANOSIM and betadisper |
 | Composition | Stacked bars, heatmaps, pie and donut charts, box and line plots with facets; abundance tables at every rank; core microbiome; Venn diagrams |
 | Differential abundance | 20+ methods, including LEfSe, DESeq2, edgeR, ANCOM-BC2, ALDEx2, and Wilcoxon/Kruskal–Wallis, with volcano plots and per-method result tables |
 | Environmental drivers | Correlation heatmaps, RDA and CCA with permutation tests, Mantel tests, variance partitioning, autocorrelation |
 | Networks | Co-occurrence networks with FlashWeave, SpiecEasi, SparCC, Spearman, Pearson and beemStatic; node and edge tables; modules and topological roles |
-| Community assembly | NTI, NRI, betaNTI, betaMPD, NST and C-score; Julia-accelerated null models with an explicit R fallback |
-| Functional prediction | FAPROTAX, fungal trait databases, Tax4Fun2, functional redundancy, species–function matrices |
+| Community assembly | NTI, NRI, betaNTI, betaMPD, NST and C-score; Julia-accelerated null models; C-score uses the built-in Julia bitset kernel (no R fallback) while the other metrics keep an explicit R fallback |
+| Functional prediction | FAPROTAX (built-in database), FAPROTAX2 reference-tree inference (Julia), fungal trait databases, Tax4Fun2 (with aFRI/rFRI), functional redundancy, species–function matrices |
 | Phylogeny and niche | Fan and rectangular tree layouts; niche breadth and overlap |
 | Machine learning | Random forest, SVM, KNN and other `caret` classifiers with feature selection, cross-validation and ROC curves |
-| Source tracking | FEAST source attribution |
+| Source tracking | Microbial source tracking with the built-in SourceTrack engine (Julia; numerically identical to FEAST 0.1.0 and tens of times faster; no FEAST R package required) |
 | Metabolome | Differential metabolites, PCA/PLS-DA/OPLS-DA, KEGG pathway mapping and enrichment |
 | Metabolome × microbiome | MetOrigin origin inference, metabolite–microbe networks, correlation heatmaps |
 | Transcriptome | Low-expression filtering, VST, PCA; DESeq2, edgeR and limma-voom; GO/KEGG over-representation and GSEA; WGCNA |
@@ -185,7 +195,7 @@ If a topic you need is missing, open an issue — tutorial requests are a useful
 |---|---|
 | Amplicon feature table | QIIME2 artefacts (`.qza`), BIOM-exported TSV (text), TSV/CSV, RDS/RData |
 | Taxonomy | Delimited table with rank columns, or the taxonomy inside a QIIME2 artefact |
-| Sample metadata | TSV/CSV with one row per sample and a sample-ID column |
+| Sample metadata | TSV/CSV with one row per sample and a sample-ID column; batch correction additionally needs a batch-label column (≥ 2 levels, no missing values) |
 | Phylogenetic tree | Newick, when phylogenetic metrics are required |
 | Metabolome | Feature matrix plus an annotation table with KEGG/HMDB identifiers |
 | Transcriptome | Count matrix, sample metadata and gene annotation (CSV, TSV or XLSX) |

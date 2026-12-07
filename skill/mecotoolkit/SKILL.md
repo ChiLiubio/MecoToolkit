@@ -1,10 +1,10 @@
 ---
 name: mecotoolkit
-version: 0.4.9
+version: 0.5.0
 display_name: "MecoToolkit Multi-omics Analysis Kernel"
 display_name_en: "MecoToolkit Multi-omics Analysis Kernel"
-description: "Headless multi-omics analysis through the local MecoToolkit R kernel: microbiome (alpha/beta diversity, composition, core taxa, differential abundance, environmental factors, co-occurrence networks, null models, functional prediction, phylogeny, niche, machine learning, source tracking), metabolome (differential metabolites, PCA/PLS-DA/OPLS-DA, KEGG pathways, MetOrigin origin inference, metabolite-microbe interactions), transcriptome (QC/VST, DESeq2/edgeR/limma differential expression, GO/KEGG enrichment, WGCNA), metagenome HUMAnN import, multi-omics DIABLO/sPLS and PLS-PM, and NCBI genome download with GBFF annotation. Use when the user asks to analyze 16S/18S/ITS amplicon data, QIIME2 artifacts, feature tables, OTU/ASV or metabolome matrices, RNA-seq count matrices, or mentions MecoToolkit, microeco, microecoshiny, MetOrigin, WGCNA, or DIABLO. Run doctor on first use to validate the runtime; when no runtime is available the skill reports install guidance and never fabricates results."
-description_en: "Headless multi-omics analysis through the local MecoToolkit R kernel: microbiome (alpha/beta diversity, composition, core taxa, differential abundance, environmental factors, co-occurrence networks, null models, functional prediction, phylogeny, niche, machine learning, source tracking), metabolome (differential metabolites, PCA/PLS-DA/OPLS-DA, KEGG pathways, MetOrigin origin inference, metabolite-microbe interactions), transcriptome (QC/VST, DESeq2/edgeR/limma differential expression, GO/KEGG enrichment, WGCNA), metagenome HUMAnN import, multi-omics DIABLO/sPLS and PLS-PM, and NCBI genome download with GBFF annotation. Use when the user asks to analyze 16S/18S/ITS amplicon data, QIIME2 artifacts, feature tables, OTU/ASV or metabolome matrices, RNA-seq count matrices, or mentions MecoToolkit, microeco, microecoshiny, MetOrigin, WGCNA, or DIABLO. Run doctor on first use to validate the runtime; when no runtime is available the skill reports install guidance and never fabricates results."
+description: "Headless multi-omics analysis via the local MecoToolkit R kernel: microbiome (alpha/beta diversity, composition, core taxa, differential abundance, env factors, networks, null models, function prediction, phylogeny, niche, ML, source tracking, batch correction), metabolome (differential metabolites, PCA/PLS-DA/OPLS-DA, KEGG pathways, MetOrigin origin inference, metabolite-microbe links), transcriptome (QC/VST, DESeq2/edgeR/limma DE, GO/KEGG enrichment, WGCNA), metagenome HUMAnN import, multi-omics DIABLO/sPLS and PLS-PM, and NCBI genome download + GBFF annotation. Use when the user analyzes 16S/18S/ITS amplicon data, QIIME2 artifacts, feature tables, OTU/ASV or metabolome matrices, RNA-seq count matrices, or mentions MecoToolkit, microeco, microecoshiny, MetOrigin, WGCNA, DIABLO, ConQuR, or batch correction. Run doctor first to validate the runtime; if unavailable, report install guidance and never fabricate results."
+description_en: "Headless multi-omics analysis via the local MecoToolkit R kernel: microbiome (alpha/beta diversity, composition, core taxa, differential abundance, env factors, networks, null models, function prediction, phylogeny, niche, ML, source tracking, batch correction), metabolome (differential metabolites, PCA/PLS-DA/OPLS-DA, KEGG pathways, MetOrigin origin inference, metabolite-microbe links), transcriptome (QC/VST, DESeq2/edgeR/limma DE, GO/KEGG enrichment, WGCNA), metagenome HUMAnN import, multi-omics DIABLO/sPLS and PLS-PM, and NCBI genome download + GBFF annotation. Use when the user analyzes 16S/18S/ITS amplicon data, QIIME2 artifacts, feature tables, OTU/ASV or metabolome matrices, RNA-seq count matrices, or mentions MecoToolkit, microeco, microecoshiny, MetOrigin, WGCNA, DIABLO, ConQuR, or batch correction. Run doctor first to validate the runtime; if unavailable, report install guidance and never fabricate results."
 agent_created: true
 ---
 
@@ -34,7 +34,7 @@ Any of the following behaviors counts as an execution failure. Return to the com
 | `JULIA_DEPOT_PATH` | `<MECOTOOLKIT_HOME>/resources/julia_depot` |
 | `JULIA_PROJECT` | `<MECOTOOLKIT_HOME>/resources/julia_env` |
 
-In practice, `which julia` in a plain shell is often empty, or points to a system Julia that lacks the `SparCC` / `Spearman` / `PearsonCor` / `SpiecEasi` / `BeemStatic` / `FlashWeave` packages. So if you bypass `mec.py` and start a process yourself, `microecoshiny:::julia_available()` will report the runtime as unavailable or resolve the wrong packages: FlashWeave becomes unusable, network correlation methods fall back to R, and the null-model `betaNTI` / `betaMPD` methods return `decision_required`. Copying microeco code cannot restore this environment.
+In practice, `which julia` in a plain shell is often empty, or points to a system Julia that lacks the `SparCC` / `Spearman` / `PearsonCor` / `SpiecEasi` / `BeemStatic` / `FlashWeave` / `NullModel` / `SourceTrack` packages. So if you bypass `mec.py` and start a process yourself, `microecoshiny:::julia_available()` will report the runtime as unavailable or resolve the wrong packages: FlashWeave becomes unusable, network correlation methods fall back to R, the null-model `betaNTI` / `betaMPD` methods return `decision_required`, and `Cscore` and `feast` (source tracking) have no R fallback at all and become directly unavailable. Copying microeco code cannot restore this environment.
 
 **Ask yourself before every call**: which `mec.py` command does this step correspond to? If you cannot answer, you are already standing at the entrance to a detour.
 
@@ -71,7 +71,7 @@ Three `doctor` states:
 | status | Meaning | Action |
 |---|---|---|
 | `ready` | Bundled app runtime + core packages available, `parity_verified:true` | Continue to `probe` |
-| `degraded` | Core packages available, but Julia / BLAST / FEAST etc. are missing, or a system R was used (`parity_verified:false`) | Only use tools outside `disabled_tools`; methods in `degraded_tools` require the user to decide whether to take the R fallback — do not treat them as "available and equivalent"; never claim GUI parity for a system R runtime |
+| `degraded` | Core packages available, but BLAST / optional R packages are missing, Julia is unavailable, or a system R was used (`parity_verified:false`) | Only use tools outside `disabled_tools`; methods in `degraded_tools` require the user to decide whether to take the R fallback — do not treat them as "available and equivalent"; never claim GUI parity for a system R runtime |
 | `blocked` | No R found, or core packages missing / too old | Stop; report `error`, `attempted`, `install` and `next_actions` verbatim |
 
 By default, `doctor` starts a Julia validation backend once (20–50 s) and returns `julia.verified` and `julia.packages`. Add `--no-julia` if you only want a quick look at the R environment (in that case `julia.packages` may be `null`; do not claim Julia is available based on that).
@@ -102,7 +102,24 @@ Determine the domain first, then open the corresponding reference file. **Do not
 | Transcriptome | `references/tools-trans.md` | `trans_qc` / `trans_de` |
 | Metagenome / multi-omics / genome | `references/tools-multi.md` | `metagenome_import` / `multiomics_integrate` |
 
-Common prerequisites: `doctor` → `probe` → `import` (or `load_session`). `dataset.rds` is the only state carrier; every tool must be given the path produced by the previous step. Concurrent writes to the same `dataset.rds` are forbidden (call tools serially).
+Common prerequisites: `doctor` → `probe` → `import` (or `load_session`). `dataset.rds` is the only state carrier; every tool must be given the path produced by the previous step. Concurrent writes to the same `dataset.rds` are forbidden (call tools serially). When batch effects are obvious (samples separate by sequencing batch), run `batch_correct` first and use the resulting `*_conqur.rds` for downstream analyses — the artifact is a new dataset and the original file is untouched.
+
+### Version check (once per session)
+
+`doctor` returns `versions`, and any tool response may carry `skill_update`:
+
+| `versions.relation` | Meaning | What you must do |
+|---|---|---|
+| `skill_older` | the skill is older than the app | Relay `versions` and `skill_update.how_to_update` to the user verbatim: tools/parameters of the newer app may be unavailable, so updating the skill first is recommended; wait for the user's decision and do not pretend they are equivalent |
+| `skill_newer` | the skill is newer than the app | Suggest updating the app or switching to a matching skill version; interfaces called by the skill may not exist in the older app |
+| `equal` / `unknown` | identical / unreadable | no notice |
+
+Rules:
+
+1. Run `doctor` before the first tool call of a session; when `update_available:true`, notify first and then continue.
+2. `skill_update.available:true` in tool responses should be mentioned only once per session — do not repeat it for every tool.
+3. **Never overwrite** `~/.workbuddy/skills/mecotoolkit` automatically; updates are installed by the user from the skill marketplace, or the user replaces the skill package and restarts the session.
+4. An outdated skill may still run; if the user explicitly chooses to continue, continue — but the result must not claim "fully equivalent to the current GUI".
 
 ## 3. Failure-escalation ladder (when `ok:false`, use only these three steps)
 
@@ -134,7 +151,10 @@ The app bundles a portable Julia (measured 1.12.6, located in `resources/julia`)
 | Method | Backend | Notes |
 |---|---|---|
 | `nullmodel` `betaNTI` / `betaMPD` / `NRI` / `NTI` | **Julia first** | Calls `nm_julia_ses()` / `nm_julia_alpha()`; on failure returns `decision_required`, falls back to R only when the user sets `allow_fallback:true`, and marks `backend:"r_fallback"` |
-| `nullmodel` `NST` / `Cscore` | R | Native to microeco; there is no Julia version |
+| `nullmodel` `Cscore` | **Julia only** | Built-in `NullModel` package (`nm_julia_cscore()`, bitset kernel, no p² matrix); **no R fallback** — returns `decision_required(reason:"cscore_needs_julia")` when Julia is unavailable |
+| `nullmodel` `NST` | R | Native to microeco (`cal_NST`); there is no Julia version |
+| `feast` (source tracking) | **Julia only** | Built-in `SourceTrack` engine (`st_julia_run()`, numerically identical to the original FEAST 0.1.0 and tens of times faster); **no R fallback**, and the FEAST R package is no longer needed |
+| `batch_correct` (batch correction) | **Julia only** | Built-in `ConQuR` engine (`cq_julia_invoke()` / `cq_julia_tune()`); **no R fallback**; a missing kernel returns `no_conqur` (with older apps that lack the `cq_*` functions it is `runtime_incompatible`) |
 | `network` `FlashWeave` | **Julia only** | FlashWeave.jl; no R fallback; returns `julia_unavailable` when Julia is missing |
 | `network` `sparcc` / `spearman` / `pearson` | **Julia first** | `SparCC` / `Spearman` / `PearsonCor` packages compute the cor/p matrices, then `cal_network(network_method="COR")` builds the graph; line-for-line consistent with the GUI script |
 | `network` `SpiecEasi` / `beemStatic` | **Julia first** | Julia `SpiecEasi` computes the weight matrix and `BeemStatic` computes `b_est`, with graph construction on the R side; a Julia failure returns `julia_network_failed` and does not fall back to R automatically |
@@ -144,7 +164,15 @@ The app bundles a portable Julia (measured 1.12.6, located in `resources/julia`)
 
 The `backend` field in the response identifies the path actually taken: `julia` / `r` (null models also have `r_fallback` / `mixed`), accompanied by `julia_used` / `julia_log` showing which methods were computed by Julia and where the log is.
 
-**Null-model metric-level defaults differ by metric in the GUI**: `betaNTI` / `betaMPD` default to `abundance.weighted=TRUE`, while `NRI` / `NTI` default to `FALSE`; `null_model` defaults to `taxa.labels` (six other options exist). If `weighted` is not supplied, the metric-specific default applies; if supplied, it overrides uniformly. `Cscore` uses the **return value** of `cal_Cscore()` (it does not write `res_Cscore`).
+**Null-model metric-level defaults differ by metric in the GUI**: `betaNTI` / `betaMPD` default to `abundance.weighted=TRUE`, while `NRI` / `NTI` default to `FALSE`; `null_model` defaults to `taxa.labels` (six other options exist). If `weighted` is not supplied, the metric-specific default applies; if supplied, it overrides uniformly. `Cscore` uses the built-in Julia kernel (`nm_julia_cscore()`, value-for-value identical to `bipartite::C.score(normalise=TRUE)`), **records parameters only and produces no R code**; when Julia is unavailable it returns `decision_required(reason:"cscore_needs_julia")` — do not approximate it with `cal_Cscore()`.
+
+`feast` (source tracking) works the same way: all computation happens in the built-in `SourceTrack` engine, with parameters following GUI semantics (`different_sources_flag` defaults to 1; `coverage` 0/empty = automatic). `different_sources_flag=1` without `id_col` returns `decision_required(reason:"id_required")` — the GUI blocks it the same way and never numbers sinks automatically.
+
+`batch_correct` (batch correction, Data preparation tab) likewise has **only the built-in ConQuR kernel**: `run_mode=standard` uses `cq_julia_invoke()`, `tune` uses `cq_julia_tune()`, with `backend:"julia"` and no R fallback. Three things must be stated clearly:
+
+1. **Raw counts only** (integer, non-negative); convert CLR / relative abundance back to counts first, otherwise it raises `conqur_failed`.
+2. `run_mode=standard` requires `batch_ref` (omitting it → `decision_required(reason:"batch_ref_required")`, with the batch levels as options); `taus` takes the three presets `standard`(199) / `fast`(99) / `fine`(399) or a raw `"a:b:c"`.
+3. **The artifact is a new dataset** `*_conqur.rds` (the response's `dataset`), and the original dataset is untouched; batch R² before and after correction is in `r2_before` / `r2_after` and `batchcorr_batch_r2.csv`, and a `warnings` entry appears if it did not decrease.
 
 **Two hard constraints for FlashWeave** (`network` has built-in prechecks; you do not need to count samples yourself):
 
@@ -153,7 +181,7 @@ The `backend` field in the response identifies the path actually taken: `julia` 
 
 To force null models onto R (same switch as the GUI): `MICROECOSHINY_NULLMODEL_ENGINE=r`.
 
-`probe` returns `julia_version` and `nullmodel_julia` (a real probe via `nm_julia_backend()` that verifies the portable environment's packages can be loaded). This step starts Julia once, so `probe` takes an extra 20–50 s; pass `{"skip_julia": true}` when you do not care about Julia.
+`probe` returns `julia_version`, `nullmodel_julia` (`nm_julia_backend()`), `has_sourcetrack` (`st_julia_backend()`) and `has_conqur` (`cq_julia_backend()`) — all three are real load probes that verify whether `NullModel` / `SourceTrack` / `ConQuR` in the portable environment can be loaded. This step starts Julia once, so `probe` takes an extra 20–50 s; pass `{"skip_julia": true}` when you do not care about Julia.
 
 ## 6. GUI parity
 

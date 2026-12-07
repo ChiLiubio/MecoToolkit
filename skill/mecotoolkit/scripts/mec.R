@@ -76,7 +76,7 @@ for (.pair in list(
 rm(.pair, .cur, .k, .mec_home)
 
 for (f in c("lib.R", "contract.R", "analysis_div.R", "analysis_env.R", "analysis_func.R",
-            "analysis_metab.R", "analysis_trans.R", "analysis_multi.R")) {
+            "analysis_batch.R", "analysis_metab.R", "analysis_trans.R", "analysis_multi.R")) {
   p <- file.path(SCRIPT_DIR, f)
   if (!file.exists(p)) {
     cat(sprintf('{"ok":false,"error":"missing_module","message":"%s not found"}\n', f))
@@ -120,7 +120,8 @@ do_probe <- function() {
   }
   julia_packages <- NULL
   if (!skip_julia && !is.null(julia_bin)) {
-    jl_names <- c("FlashWeave", "SparCC", "Spearman", "PearsonCor", "SpiecEasi", "BeemStatic", "FAPROTAX")
+    jl_names <- c("FlashWeave", "SparCC", "Spearman", "PearsonCor", "SpiecEasi",
+                  "BeemStatic", "FAPROTAX", "NullModel", "SourceTrack", "ConQuR")
     code <- sprintf(paste0(
       "for p in [%s]\n",
       "  print(p, \"\\t\", Base.identify_package(p) === nothing ? \"MISSING\" : \"OK\", \"\\n\")\n",
@@ -186,13 +187,26 @@ do_probe <- function() {
     network_julia_methods = c("FlashWeave", "sparcc", "spearman", "pearson",
                               "SpiecEasi", "beemStatic"),
     has_blast = dir.exists(file.path(home, "resources/blast")),
-    has_feast = requireNamespace("FEAST", quietly = TRUE),
+    # Source tracking (feast) uses the built-in SourceTrack engine since 2026-12-06 and no longer
+    # depends on the FEAST R package. This is a real load probe (same rule as nullmodel_julia);
+    # with --no-julia it returns NULL, meaning unknown, so unavailability must not be asserted.
+    has_sourcetrack = if (skip_julia) NULL else {
+      fn <- meco_fn("st_julia_backend")
+      if (is.null(fn)) FALSE else tryCatch(isTRUE(fn()$ok), error = function(e) FALSE)
+    },
+    # Batch correction (batch_correct) has only the built-in ConQuR kernel and no R fallback;
+    # probe it with a real load, the same way as nullmodel_julia / has_sourcetrack.
+    has_conqur = if (skip_julia) NULL else {
+      fn <- meco_fn("cq_julia_backend")
+      if (is.null(fn)) FALSE else tryCatch(isTRUE(fn()$ok), error = function(e) FALSE)
+    },
     datapacks = packs,
     tools = c("probe", "datapack", "import", "info", "preprocess", "split", "merge", "export", "load_session",
               "alpha", "alpha_diff", "beta", "core", "venn", "rarefy", "abund",
               "composition", "diff", "env_cor", "env_ord", "env_mantel", "env_vpa",
               "env_autocor", "network", "nullmodel", "func", "func_spe",
               "func_fr", "func_tax4fun2", "func_faprotax2", "phylo", "niche", "ml", "feast",
+              "batch_correct",
               "detect", "metab_info", "metab_diff", "metab_mva", "metab_pathway",
               "metab_match", "metab_origin", "metab_cor", "metab_network",
               "trans_qc", "trans_de", "trans_enrich", "trans_wgcna",
@@ -711,6 +725,7 @@ handlers <- list(
   func_tax4fun2 = do_func_tax4fun2, func_faprotax2 = do_func_faprotax2,
   phylo = do_phylo, niche = do_niche,
   ml = do_ml, feast = do_feast,
+  batch_correct = do_batch_correct,
   detect = do_detect,
   metab_info = do_metab_info, metab_diff = do_metab_diff, metab_mva = do_metab_mva,
   metab_pathway = do_metab_pathway, metab_match = do_metab_match,

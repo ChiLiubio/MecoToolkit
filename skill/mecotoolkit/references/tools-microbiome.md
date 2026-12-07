@@ -12,10 +12,18 @@
 | `info` | Dataset summary | `dataset` | dimensions / grouping columns / numeric columns |
 | `detect` | Determine which omics domain a dataset belongs to | `dataset`, `metab_dataset` | `domains` / `joint` / `available` / `note` |
 | `preprocess` | Filtering / rarefaction / normalization | `filter_thres`, `rarefy_depth`, `norm` | writes `dataset.rds` in place |
+| `batch_correct` | Batch correction (ConQuR conditional quantile regression) | `batch_col`(required), `batch_ref`(required for standard), `covariates`, `run_mode`(standard/tune), `mode`(conqur/conqur_libsize), `simple_match`, `quantile_type`, `lambda_quantile`, `interplt`, `delta`, `taus`, `seed`, `nthreads`; tune additionally takes `ref_pool` / `*_pool` / `frequency_l` / `frequency_u` / `cutoff` | **new dataset** `*_conqur.rds` (the original is untouched) + `batchcorr_diagnostics.csv` / `batchcorr_run_stats.csv` / `batchcorr_batch_r2.csv` |
 | `split` | Split into multiple datasets by group | `group` | `split/split_<level>.rds` + summary |
 | `merge` | Aggregate samples or taxa | `mode`(samples/taxa), `group` / `taxa_level` | `merged_*.rds` (**new dataset; the original file is not overwritten**) |
 | `export` | Export tables and basic plots | `tables`(`otu/tax/sample/alpha`), `plots`(`alpha_box/beta_pcoa`), `group` | CSV / PNG |
 | `load_session` | Load a GUI session | `workdir` | overwrites `outdir/dataset.rds` |
+
+**The four hard constraints of `batch_correct` (Batch correction tab, ConQuR)**
+
+1. **Raw counts only**: the OTU table must contain non-negative integer counts (CLR / relative abundance raises `conqur_failed` with a hint to convert back to raw counts); samples with zero total abundance must first go through `preprocess(filter_thres)`.
+2. **Batch column**: `batch_col` is required, needs ≥ 2 levels and no NA; `batch_ref` is required when `run_mode=standard` (omitting it returns `decision_required / batch_ref_required`, with the levels as options — the GUI also never picks one automatically). Leaving `covariates` empty corrects for batch only; when `simple_match=true` covariates are ignored (the GUI hides them too).
+3. **The artifact is a new dataset**: `*_conqur.rds` is written next to the input rds and the response's `dataset` points to it; the original dataset is unchanged. Subsequent tools (`beta` / `diff` / `alpha` ...) take it as `dataset` to compare before and after correction.
+4. **Julia kernel only**: `backend:"julia"`, with no R fallback; if the kernel is missing it returns `no_conqur` (not `decision_required`) and the app should be reinstalled / updated. `run_mode=tune` fits several times across prevalence bins and takes from minutes to tens of minutes; start with `taus:"fast"` and a small method pool.
 
 ## Diversity and composition
 
@@ -70,7 +78,7 @@ GUI values for `network_method`: `FlashWeave` / `SpiecEasi` / `sparcc` / `spearm
 
 **COR**: `cor_method` takes `pearson` / `spearman` / `sparcc`; the compute backend defaults to Julia (see above). `cor_cut` and `p_thres` both apply to edge creation; tightening both tends to produce zero edges (`network_no_edge`).
 
-**nullmodel**: if `group` is supplied, `select_group` is mandatory (only one group is analyzed at a time). Values for `metrics`: `betaNTI` (SES based on MNTD), `betaMPD` (SES based on MPD), `NRI`, `NTI`, `NST`, `Cscore`. **Do not confuse `betaNTI` with `betaMPD`**: the former corresponds to `cal_ses_betamntd`, the latter to `cal_ses_betampd`. `nst_method` defaults to `tNST`; `pNST` requires a phylogenetic tree — without one it returns `decision_required(reason:"pNST_needs_tree")` and does not silently fall back to `tNST`. NST significance testing through `nst_test_method` already supports `nst.boot` / `nst.panova`.
+**nullmodel**: if `group` is supplied, `select_group` is mandatory (only one group is analyzed at a time). Values for `metrics`: `betaNTI` (SES based on MNTD), `betaMPD` (SES based on MPD), `NRI`, `NTI`, `NST`, `Cscore`. **Do not confuse `betaNTI` with `betaMPD`**: the former corresponds to `cal_ses_betamntd`, the latter to `cal_ses_betampd`. `nst_method` defaults to `tNST`; `pNST` requires a phylogenetic tree — without one it returns `decision_required(reason:"pNST_needs_tree")` and does not silently fall back to `tNST`. NST significance testing through `nst_test_method` already supports `nst.boot` / `nst.panova`. **Since 2026-12-06 `Cscore` runs on the built-in Julia kernel** (no R fallback; when Julia is unavailable it returns `decision_required(reason:"cscore_needs_julia")`).
 
 ## Functional, phylogenetic and niche analyses
 
@@ -97,11 +105,11 @@ GUI values for `network_method`: `FlashWeave` / `SpiecEasi` / `sparcc` / `spearm
 | tool | Purpose | Key parameters | Artifacts |
 |---|---|---|---|
 | `ml` | Random-forest classification | `taxa_level`, `group`, `method`, `prop_train`, `max_runs` | importance / prediction / ROC CSVs + plots |
-| `feast` | Microbial source tracking | `source_sink_col`, `env_col`, `taxa_level`, `em_iterations` | `feast_result.csv` |
+| `feast` | Microbial source tracking (built-in SourceTrack engine, Julia only) | `source_sink_col`, `env_col`, `id_col`, `different_sources_flag`(default 1), `coverage`(0/empty = automatic), `em_iterations`, `taxa_level` | `feast_result.csv` (sink × source proportions) |
 
 Boruta in `ml` may select no features with small samples or weak signals: it returns `decision_required(reason:"feature_selection_failed")`; only `allow_fallback:true` downgrades to "train on all features", marked `degraded:true` / `degraded_from:"Boruta"`. `max_runs` must be > 10.
 
-`feast` requires a sample-table column whose values contain `Source` / `Sink`; otherwise it returns `bad_source_sink`. That package's own input validation is flawed (unreadable error messages), so on failure the skill returns `feast_internal_check` with troubleshooting hints.
+`feast` requires sample-table columns whose values contain `Source` / `Sink`; otherwise it returns `bad_source_sink`. The numerical kernel is the built-in `SourceTrack` (cell-for-cell identical to the old FEAST 0.1.0 and tens of times faster); it **no longer depends on the FEAST R package and has no R fallback** — if the engine is missing at runtime it returns `no_sourcetrack`. `different_sources_flag=1` is the GUI default and requires `id_col` (each sink has a unique ID shared with its source), otherwise it returns `decision_required(reason:"id_required")`; with `flag=0` sinks are numbered automatically and all sinks share all sources.
 
 ## Skills summary tables (not wrapped individually)
 
@@ -119,4 +127,5 @@ The `mod_skills_*` modules (taxa summary table, sample summary table, multi-fact
 - **Environmental drivers**: `import` → `env_cor(Genus)` → `env_ord(RDA)` → `env_mantel` → `env_vpa`
 - **Co-occurrence network**: `import` → `preprocess(filter_thres=0.001)` → `network(FlashWeave)` → check `degraded` / `julia_log`
 - **Community assembly**: `import` → `preprocess` → `nullmodel(group, select_group, metrics:[NST,Cscore])`
+- **Batch effects**: `import` → `info` (confirm raw counts) → `batch_correct(batch_col, batch_ref, taus:"fast")` → run `beta` / `diff` on the returned `*_conqur.rds` and compare with `source_dataset`
 - **Functional prediction**: `probe` → `datapack(download)` → `func_tax4fun2` (BLAST+, requires `rep_fasta`) or `func_faprotax2` (Julia reference tree; taxonomy mode needs only the taxonomy table); `func` uses the built-in microeco database

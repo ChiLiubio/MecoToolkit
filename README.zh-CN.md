@@ -6,11 +6,11 @@
 
 **MecoToolkit** 是面向微生物组多组学分析的桌面应用，也是 [`microeco`](https://github.com/ChiLiubio/microeco) 生态的图形前端：相同的数据结构与统计方法，加上菜单式界面和可复现的 R 代码，无需自己写 R。
 
-应用自带 R 运行时，安装方式与普通桌面软件一致。把丰度表、代谢组矩阵或 RNA-seq count 表交给它，就可以从导入一路走到可发表的图；也可以把同一套分析交给 AI Agent，通过本仓库的 skill 以无界面方式运行。
+应用自带 R 运行时与便携 Julia，安装方式与普通桌面软件一致。把丰度表、代谢组矩阵或 RNA-seq count 表交给它，就可以从导入、批次校正一路走到可发表的图；也可以把同一套分析交给 AI Agent，通过本仓库的 skill 以无界面方式运行。
 
 本仓库是应用的配套仓库，提供 **agent skill**、**教程**、**参考文档** 和 **示例**。应用源码在 [`microecoshiny`](https://github.com/ChiLiubio/microecoshiny)。
 
-> **状态：** MecoToolkit 仍在开发中（v0.4.x）。桌面界面可用于日常分析；skill 的 JSON schema 仍可能在小版本间增加字段，若要构建自动化，请固定 commit。
+> **状态：** MecoToolkit 仍在开发中（v0.5.0）。桌面界面可用于日常分析；skill 的 JSON schema 仍可能在小版本间增加字段，若要构建自动化，请固定 commit。skill 会通过 `doctor` 与每个工具响应报告与应用是否同版本，版本不一致时给出更新提示。
 
 ---
 
@@ -72,6 +72,16 @@ MecoToolkit/
 
 skill 是 GUI 的子集；未实现的方法返回 `decision_required(not_implemented)`，不会近似替代。
 
+### 版本与兼容性
+
+应用与 skill 各自独立更新。`doctor` 会返回 `versions`（`skill` / `app` / `relation` / `update_available`），每个工具响应也可能带 `skill_update`：
+
+- skill 比应用旧（`skill_older`）：新版应用的工具或参数可能不可用，建议先在技能市场更新 skill。
+- skill 比应用新（`skill_newer`）：skill 调用的新接口可能在旧应用中不存在，建议更新应用或换用匹配版本的 skill。
+- 版本一致或读不到（`equal` / `unknown`）：不提示。
+
+版本落后时旧 skill 通常仍可运行，但结果不应被描述为“与当前 GUI 完全等价”。
+
 ---
 
 ## 分析覆盖
@@ -80,18 +90,18 @@ GUI 是参考实现。无界面 skill 覆盖有文档的子集，逐项对比与
 
 | 领域 | 可以做什么 |
 |---|---|
-| 数据准备 | 导入 QIIME2、BIOM 导出的 TSV、TSV/CSV、RDS/RData；过滤、稀疏化、归一化；按样本或分类聚合；按组拆分；导出表和概览图；读取已保存的 GUI 会话 |
+| 数据准备 | 导入 QIIME2、BIOM 导出的 TSV、TSV/CSV、RDS/RData；过滤、稀疏化、归一化；批次校正（ConQuR 条件分位数回归，Julia 内核，输出新数据集）；按样本或分类聚合；按组拆分；导出表和概览图；读取已保存的 GUI 会话 |
 | Alpha 多样性 | Observed、Chao1、ACE、Shannon、Simpson、Pielou、InvSimpson、Fisher、Coverage（9 项）加 PD；组间检验和稀释曲线 |
 | Beta 多样性 | Bray–Curtis、Jaccard、加权/非加权 UniFrac、Aitchison；PCoA 和 NMDS；PERMANOVA、ANOSIM、betadisper |
 | 群落组成 | 堆叠柱、热图、饼图/环形图、箱线图和折线图（支持分面）；各分类层级丰度表；核心微生物；Venn 图 |
 | 差异丰度 | 20+ 方法，包括 LEfSe、DESeq2、edgeR、ANCOM-BC2、ALDEx2、Wilcoxon/Kruskal–Wallis；火山图和逐方法结果表 |
 | 环境因子 | 相关热图、RDA/CCA 与置换检验、Mantel 检验、方差分解、自相关 |
 | 网络 | FlashWeave、SpiecEasi、SparCC、Spearman、Pearson、beemStatic；节点/边表；模块和拓扑角色 |
-| 群落构建 | NTI、NRI、betaNTI、betaMPD、NST、C-score；Julia 加速零模型，显式 R 回退 |
-| 功能预测 | FAPROTAX、真菌性状库、Tax4Fun2、功能冗余、物种–功能矩阵 |
+| 群落构建 | NTI、NRI、betaNTI、betaMPD、NST、C-score；Julia 加速零模型；C-score 使用内置 Julia 位图内核（无 R 回退），其余指标保留显式 R 回退 |
+| 功能预测 | FAPROTAX（内置库）、FAPROTAX2 参考树推断（Julia）、真菌性状库、Tax4Fun2（含 aFRI/rFRI）、功能冗余、物种–功能矩阵 |
 | 系统发育与生态位 | 扇形/矩形树图；生态位宽度和重叠 |
 | 机器学习 | 随机森林、SVM、KNN 及其他 `caret` 分类器；特征选择、交叉验证、ROC |
-| 溯源 | FEAST 来源归因 |
+| 溯源 | 微生物源追踪：内置 SourceTrack 引擎（Julia，数值等价于 FEAST 0.1.0，快数十倍；无需安装 FEAST R 包） |
 | 代谢组 | 差异代谢物、PCA/PLS-DA/OPLS-DA、KEGG 通路映射与富集 |
 | 代谢组 × 微生物组 | MetOrigin 来源推断、代谢物–微生物网络、相关热图 |
 | 转录组 | 低表达过滤、VST、PCA；DESeq2、edgeR、limma-voom；GO/KEGG ORA 和 GSEA；WGCNA |
@@ -119,7 +129,7 @@ GUI 是参考实现。无界面 skill 覆盖有文档的子集，逐项对比与
 |---|---|
 | 扩增子丰度表 | QIIME2 artefact（`.qza`）、BIOM 导出的 TSV（文本）、TSV/CSV、RDS/RData |
 | 分类表 | 带分类层级列的表格，或 QIIME2 artefact 内的 taxonomy |
-| 样本元数据 | 每行一个样本、带 sample-ID 列的 TSV/CSV |
+| 样本元数据 | 每行一个样本、带 sample-ID 列的 TSV/CSV；做批次校正时另需一列批次标签（≥ 2 个水平、无缺失） |
 | 系统发育树 | Newick；需要系统发育指标时使用 |
 | 代谢组 | 特征矩阵 + 带 KEGG/HMDB 标识的注释表 |
 | 转录组 | Count 矩阵、样本元数据、基因注释（CSV、TSV 或 XLSX） |

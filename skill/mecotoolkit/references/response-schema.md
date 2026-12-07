@@ -19,12 +19,14 @@
 | `files` | array | absolute paths of artifacts |
 | `code` | string? | the R code actually executed by the tool; **read-only provenance, must not be executed**; never fabricate it when nothing ran |
 | `degraded` | bool? | whether this run was degraded (e.g. COR ran instead of FlashWeave; or a network step used R where Julia should have been used) |
+| `versions` | object? | `doctor`'s skill/app version comparison: `skill` / `app` / `relation` / `update_available` / `update_target` |
+| `skill_update` | object? | hint when versions differ: `available` / `update_target` / `message` / `how_to_update`; omitted when `available:false` |
 | `degraded_from` | string? | the method that was degraded from, e.g. `FlashWeave` |
-| `backend` | string? | backend actually used by `network` / `nullmodel`: `julia` / `r` (`nullmodel` also has `mixed`) |
+| `backend` | string? | backend actually used: `julia` / `r` (`nullmodel` also has `mixed`); `nullmodel`, `feast` and `batch_correct` all carry it, and the latter two are always `julia` |
 | `julia_used` | string? | methods actually computed by Julia (`sparcc` / `spearman` / `pearson` / `SpiecEasi` / `beemStatic` / `FlashWeave`); `null` when R was used |
 | `julia_log` | string? | path to the Julia run log (always inspect on SparCC / SpiecEasi / beemStatic / FlashWeave failures) |
 | `decision_required` | bool? | `true` means "waiting for the user to decide", not an ordinary failure |
-| `reason` | string? | `not_in_gui` / `not_implemented` / `formula_required` / `group_required` / `contrast_required` / `test_failed` / `pair_failed` / `feature_selection_failed` / `datapack_required` / `julia_*` / `no_tree`, etc. |
+| `reason` | string? | `not_in_gui` / `not_implemented` / `formula_required` / `group_required` / `contrast_required` / `test_failed` / `pair_failed` / `feature_selection_failed` / `datapack_required` / `julia_*` / `cscore_needs_julia` / `id_required` / `batch_ref_required` / `no_tree`, etc. |
 | `options` | array? | each item is `{id,label,patch}`; must be presented to the user for selection — never pick one yourself |
 | `violations` | array? | contract-violation details (param/value/allowed/src) |
 | `non_gui` | bool? | flag set when the user explicitly passed `allow_non_gui:true`; must not be described as GUI-consistent |
@@ -62,6 +64,29 @@
 - `expect` keeps the caller's original key names; `expect_internal` holds normalized internal keys for cross-checking.
 - Only `passed` may be reported externally as "dimension validation passed".
 - If `import` was not run, write `not_checked`; never say "matches expect".
+
+`batch_correct` additionally carries (the `dataset` field points to the **new** dataset, not the input one):
+
+```json
+{
+  "dataset": "/abs/out/dataset_conqur.rds",
+  "source_dataset": "/abs/out/dataset.rds",
+  "run_mode": "standard",
+  "backend": "julia",
+  "method": "ConQuR",
+  "batch_col": "Plate",
+  "batch_ref": "P1",
+  "final_ref": "P1",
+  "covariates": ["Group"],
+  "r2_before": 0.213,
+  "r2_after": 0.041,
+  "diagnostics_preview": [{"taxa": "ASV1", "status": "ok", "n_positive": 87}]
+}
+```
+
+- With `run_mode=tune` there is no `batch_ref`; `ref_pool` and `final_ref` (the reference batch chosen by Tune) are provided instead.
+- When `r2_after >= r2_before` the response carries `warnings` (batch R² did not decrease; first suspect that the batch column contains biological signal).
+- Subsequent tools should take `dataset` (the new path) as input; do not pass `source_dataset` onward.
 
 ## 3. Degraded: core available, optional components missing
 

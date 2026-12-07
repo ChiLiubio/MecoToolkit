@@ -241,7 +241,7 @@ Dependencies: `wilcox`/`KW`/`KW_dunn`/`t.test`/`anova` depend only on base stats
 | `nst_test_rand` / `nst_test_ses` / `nst_test_rc` | default 999 / false / false | correspond to the GUI's rand / SES / RC |
 | `seed` | default 123 | random seed passed to the Julia backend; not accepted by the R fallback path |
 
-**`Cscore` differs from the other methods**: `cal_Cscore()` **returns a numeric value directly and does not write `res_Cscore`**. The skill has been changed to capture the return value; if you copy `res_Cscore` in hand-written R, you will always get an empty table.
+**`Cscore` runs on the built-in Julia kernel since 2026-12-06**: `nm_julia_cscore()` (`NullModel` package, bitset + popcount, memory O(p·ceil(n/64)), value-for-value identical to `bipartite::C.score(normalise=TRUE)`). It **does not write `res_Cscore` and has no R fallback**: when Julia is unavailable it returns `decision_required(reason:"cscore_needs_julia")`. Do not approximate it with `cal_Cscore()` (thousands of times slower and prone to OOM with 30,000 taxa).
 
 **Correspondence of metrics to microeco methods (easily confused; older versions of the skill had it backwards)**
 
@@ -252,7 +252,7 @@ Dependencies: `wilcox`/`KW`/`KW_dunn`/`t.test`/`anova` depend only on base stats
 | `NRI` | `cal_NRI()` → `res_NRI` | yes (single sample) | **Julia first** |
 | `NTI` | `cal_NTI()` → `res_NTI` | yes (single sample) | **Julia first** |
 | `NST` | `cal_NST(method = "tNST"/"pNST")` | no | R |
-| `Cscore` | `cal_Cscore()` (**return value, not `res_Cscore`**) | no | R |
+| `Cscore` | built-in kernel `nm_julia_cscore()` (**does not write `res_Cscore`**) | no | **Julia only (no R fallback)** |
 
 A Julia failure returns `decision_required(reason:"julia_metric_failed")`; only when the user chooses `allow_fallback:true` does it fall back to R, with `backend` becoming `r_fallback` and `degraded:true` written. `backend` summarizes the **actually executed path**: `julia` / `r` / `r_fallback` / `mixed`; `julia_metrics` / `r_metrics` list which metrics were produced by which backend.
 
@@ -306,7 +306,34 @@ A Julia failure returns `decision_required(reason:"julia_metric_failed")`; only 
 | `max_runs` (ml) | maximum Boruta runs, default 300 |
 | `source_sink_col` (feast) | **required**; values must contain `Source` / `Sink` |
 | `env_col` (feast) | environmental grouping column; defaults to `group` |
+| `id_col` (feast) | Sink-Source pairing column; required when `different_sources_flag=1` (otherwise `decision_required`, same as the GUI) |
+| `different_sources_flag` (feast) | `1` (default: each sink uses sources with the same ID; needs `id_col`) / `0` (all sinks share all sources; sinks are numbered automatically) |
+| `coverage` (feast) | rarefaction depth; omitted / `0` = automatic (minimum depth of the first sink group, reused for later groups, same as the GUI) |
 | `em_iterations` (feast) | default 1000; 200 for debugging |
+| `taxa_level` (feast) | aggregate to this taxonomic rank before computation, default `Genus` (the GUI does not aggregate; this is skill preprocessing to avoid oversized inputs) |
+
+### batch_correct (batch correction, ConQuR)
+
+| Parameter | Values / default |
+|---|---|
+| `batch_col` | **required**; the batch column in the sample table; needs ≥ 2 levels and no NA |
+| `batch_ref` | required when `run_mode=standard` (one batch level); omitted → `decision_required(reason:"batch_ref_required")` |
+| `covariates` | optional; columns whose effects to preserve (group / age / sex); ignored when `simple_match=true` |
+| `run_mode` | `standard` (default, one fit) / `tune` (Tune_ConQuR, several fits across prevalence bins) |
+| `mode` | `conqur` (default) / `conqur_libsize` (convert to relative abundance first, then multiply back by library size and round) |
+| `simple_match` | default `false`; `true` performs within-batch QQ matching only and ignores covariates and quantile regression |
+| `logistic_lasso` | default `false`; `true` estimates zero/non-zero probabilities with L1 logistic regression (falls back automatically when there are too few categories) |
+| `quantile_type` | `standard` (default) / `lasso` (L1 quantile regression) |
+| `lambda_quantile` | `2p/n` (default) / `2p/logn`; effective only with `quantile_type=lasso` |
+| `interplt` / `delta` | boundary interpolation, default `false` / `0.4999` (range (0, 0.5)) |
+| `taus` | three presets `standard` (199 points, default) / `fast` (99) / `fine` (399), or a raw `"0.005:0.005:0.995"` |
+| `seed` | default 123; affects only standard ConQuR jitter (not used by libsize / simple_match) |
+| `nthreads` | number of Julia threads; omitted = recommended value |
+| `ref_pool` | `tune` only: candidate reference batches, default all levels |
+| `logistic_lasso_pool` / `simple_match_pool` / `interplt_pool` / `lasso_pool` | `tune` only: whether to add these methods to the candidate pool, default `false` |
+| `lambda_logn` | `tune` only: additionally try `2p/logn` among lasso candidates, default `false` |
+| `frequency_l` / `frequency_u` / `cutoff` | `tune` only: prevalence range and bin step, default `0` / `1` / `0.1` |
+| `output_name` | new dataset name (without extension), default `<input stem>_conqur` |
 
 ## datapack
 

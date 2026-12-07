@@ -35,6 +35,17 @@ bool_or <- function(x, default = FALSE) {
   tolower(as.character(x)[1]) %in% c("true", "t", "1", "yes", "y")
 }
 
+# Fetch an internal microecoshiny function. An installed build may not yet have a
+# newer backend (e.g. the recently added SourceTrack / C-score kernels); in that
+# case this must return NULL so call sites can report runtime_incompatible
+# instead of throwing "object not found".
+meco_fn <- function(name) {
+  ns <- tryCatch(asNamespace("microecoshiny"), error = function(e) NULL)
+  if (is.null(ns)) return(NULL)
+  if (!exists(name, envir = ns, inherits = FALSE)) return(NULL)
+  get(name, envir = ns)
+}
+
 head_df <- function(df, n = 5L) {
   x <- utils::head(as.data.frame(df), n)
   rownames(x) <- NULL

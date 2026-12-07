@@ -105,6 +105,16 @@ MEC_GUI_CONTRACT <- list(
     )
   ),
 
+  # ---- Source tracking (feast): mod_feast.r (built-in SourceTrack engine since 2026-12-06) ----
+  # Among the GUI's adjustable parameters only different_sources_flag is a finite enum;
+  # coverage / id_col / env_col / source_sink_col are column names or numbers and have no value contract.
+  feast = list(
+    different_sources_flag = list(
+      values = c("0", "1"),
+      src = "mod_feast.r: feast_different_sources (GUI default 1; =1 requires an id column)"
+    )
+  ),
+
   # ---- Environmental factors: mod_env.r ----
   env_cor = list(
     method = list(
@@ -198,6 +208,32 @@ MEC_GUI_CONTRACT <- list(
       values = c("rarefy", "SRS", "clr", "rclr", "GMPR", "CSS", "TSS",
                  "eBay", "TMM", "DESeq2", "Wrench", "RLE"),
       src = "mod_norm.r + app_config$norm_methods"
+    )
+  ),
+  # ---- batch_correct: the "Batch correction" tab of data preparation (mod_batchcorr.r) ----
+  # All values come from radio/select choices in mod_batchcorr.r; the three taus presets are in
+  # taus_choices (standard 199 / fast 99 / fine 399), and a raw "a:b:c" string is also accepted.
+  batch_correct = list(
+    run_mode = list(
+      values = c("standard", "tune"),
+      src = "mod_batchcorr.r: batch_run_mode radioButtons"
+    ),
+    mode = list(
+      values = c("conqur", "conqur_libsize"),
+      src = "mod_batchcorr.r: batch_mode radioButtons"
+    ),
+    quantile_type = list(
+      values = c("standard", "lasso"),
+      src = "mod_batchcorr.r: batch_quantile_type radioButtons"
+    ),
+    lambda_quantile = list(
+      values = c("2p/n", "2p/logn"),
+      src = "mod_batchcorr.r: batch_lambda selectInput"
+    ),
+    taus = list(
+      values = c("standard", "fast", "fine",
+                 "0.005:0.005:0.995", "0.01:0.01:0.99", "0.0025:0.0025:0.9975"),
+      src = "mod_batchcorr.r: batch_taus / tune_taus (taus_choices)"
     )
   ),
   ml = list(

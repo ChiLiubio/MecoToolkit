@@ -163,9 +163,10 @@ def main() -> int:
           julia.get("available") is True and julia.get("bundled") is True,
           f"available={julia.get('available')} bundled={julia.get('bundled')} path={julia.get('path')}")
     pk = julia.get("packages") or {}
-    check("Julia packages complete (SparCC / Spearman / PearsonCor / SpiecEasi / BeemStatic / FlashWeave)",
+    check("Julia packages complete (including NullModel / SourceTrack / ConQuR)",
           all(pk.get(n) is True for n in
-              ("SparCC", "Spearman", "PearsonCor", "SpiecEasi", "BeemStatic", "FlashWeave")),
+              ("SparCC", "Spearman", "PearsonCor", "SpiecEasi", "BeemStatic",
+               "FlashWeave", "NullModel", "SourceTrack", "ConQuR")),
           str(pk))
     check("sparcc is no longer marked unavailable because of NetCoMi",
           not any("network:sparcc" == t for t in (doctor.get("disabled_tools") or [])),
@@ -180,6 +181,14 @@ def main() -> int:
           miss == expected_miss, f"reported={miss} expected={expected_miss}")
     check("doctor distinguishes disabled_tools / degraded_tools",
           "degraded_tools" in doctor, str(sorted(doctor.keys())))
+    ver = doctor.get("versions") or {}
+    check("doctor reports the skill/app version comparison",
+          bool(ver.get("skill")) and bool(ver.get("app"))
+          and ver.get("relation") in {"equal", "skill_older", "skill_newer", "unknown"},
+          str(ver))
+    check("doctor carries skill_update when versions differ",
+          (not ver.get("update_available")) or isinstance(doctor.get("skill_update"), dict),
+          str(doctor.get("skill_update")))
 
     # ---------- 1. import + expect ----------
     print("[1] import / expect")
@@ -187,6 +196,10 @@ def main() -> int:
     r = run("import", {"dir": str(d2), "domain": "microbiome",
                        "expect": {"samples": 40, "taxa": 60}}, root / "imp", mec)
     check("import ok", r.get("ok") is True, str(r.get("error")))
+    if (doctor.get("versions") or {}).get("update_available"):
+        check("tool responses also carry skill_update",
+              isinstance(r.get("skill_update"), dict),
+              str(r.get("skill_update")))
     check("expect key aliases work", (r.get("validation") or {}).get("status") == "passed",
           json.dumps(r.get("validation"), ensure_ascii=False))
     ds = r.get("dataset")
@@ -208,8 +221,12 @@ def main() -> int:
             rows = list(csv.DictReader(f))
         val = float(rows[0]["Cscore"]) if rows else float("nan")
         check("Cscore is within (0,1)", 0 < val < 1, f"value={val:.4f}")
-    check("backend=r when running R metrics only", r.get("backend") == "r", str(r.get("backend")))
-    check("julia_metrics is empty", not (r.get("julia_metrics") or []), str(r.get("julia_metrics")))
+    # 2026-12-06: Cscore uses the built-in Julia kernel while NST stays on R -> backend=mixed
+    check("backend=mixed when NST(R) + Cscore(Julia)", r.get("backend") == "mixed", str(r.get("backend")))
+    check("julia_metrics includes Cscore",
+          "Cscore" in (r.get("julia_metrics") or []), str(r.get("julia_metrics")))
+    check("r_metrics includes NST",
+          "NST" in (r.get("r_metrics") or []), str(r.get("r_metrics")))
 
     # ---------- 3. R fallback runs / NTI ----------
     print("\n[3] R fallback: runs pass-through + NTI written to disk")
@@ -228,6 +245,32 @@ def main() -> int:
         with open(nri[0], newline="", encoding="utf-8") as f:
             header = next(csv.reader(f))
         check("NRI CSV preserves row names", header[0] == "", f"first header cell={header[0]!r}")
+
+    # ---------- 3.5 Batch correction (ConQuR, new dataset) ----------
+    print("\n[3.5] batch_correct")
+    r = run("batch_correct", {"dataset": ds, "batch_col": "Batch", "batch_ref": "X",
+                              "taus": "fast", "seed": 123},
+            root / "batchcorr", mec)
+    check("batch_correct ok", r.get("ok") is True, str(r.get("error") or r.get("message")))
+    check("batch_correct backend=julia", r.get("backend") == "julia", str(r.get("backend")))
+    new_ds = r.get("dataset") or ""
+    check("batch_correct produces a new dataset (*_conqur.rds)",
+          new_ds.endswith("_conqur.rds") and Path(new_ds).is_file(), new_ds)
+    check("batch_correct leaves the source dataset unchanged", new_ds != (r.get("source_dataset") or ""),
+          str(r.get("source_dataset")))
+    bfiles = [Path(f).name for f in (r.get("files") or [])]
+    check("batch_correct writes diagnostics / run-stats / R² tables",
+          {"batchcorr_diagnostics.csv", "batchcorr_run_stats.csv",
+           "batchcorr_batch_r2.csv"}.issubset(set(bfiles)), str(bfiles))
+    check("batch_correct reports batch R²", all(isinstance(r.get(k), (int, float))
+                                                for k in ("r2_before", "r2_after")),
+          f"{r.get('r2_before')} / {r.get('r2_after')}")
+    r = run("batch_correct", {"dataset": ds, "batch_col": "Batch"}, root / "batchcorr_noref", mec)
+    check("missing batch_ref -> decision_required/batch_ref_required",
+          r.get("error") == "decision_required" and r.get("reason") == "batch_ref_required",
+          f"{r.get('error')}/{r.get('reason')}")
+    check("batch_ref_required carries the level options", len(r.get("options") or []) >= 2,
+          str([o.get("id") for o in (r.get("options") or [])]))
 
     # ---------- 4. Julia vs R consistency ----------
     print("\n[4] Julia backend")

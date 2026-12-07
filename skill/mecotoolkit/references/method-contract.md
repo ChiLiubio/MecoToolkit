@@ -60,11 +60,16 @@ The legacy downgrade path is allowed only when the user explicitly sets `allow_f
 | `func_faprotax2` | `placement_failure` / `placement_rate_model` | `omit_otus` `error`; `mean` `free` | `mod_func.r` | sequence mode only |
 | `metab_pathway` | `db_type` | `kegg` `metacyc` `reactome` `custom` | `mod_metab_pathway.r` | — |
 
-## 2.5 Julia-first principle (network / nullmodel)
+## 2.5 Julia-first principle (network / nullmodel / feast)
 
 The GUI is designed so that **whenever Julia is available, Julia computes first** and R is only a fallback. The skill must
 reproduce this: it must not bypass Julia just because an R package can run, because that would produce different numbers
 from the interface.
+
+Exception (since 2026-12-06): `nullmodel` `Cscore`, `feast` (source tracking) and `batch_correct` (batch correction) have
+**Julia kernels only**, with no R fallback. When the kernel is unavailable, `Cscore` returns `decision_required`, `feast`
+returns `no_sourcetrack`, and `batch_correct` returns `no_conqur`; approximating with `cal_Cscore()` /
+`FEAST::FEAST()` / `ConQuR::ConQuR()` is not allowed.
 
 | Method | GUI's Julia implementation | Julia package | R fallback |
 |---|---|---|---|
@@ -74,7 +79,11 @@ from the interface.
 | `network` `SpiecEasi` | `spiec_easi(counts; method, seed=1)` → weight matrix | `SpiecEasi` | SpiecEasi R package |
 | `network` `beemStatic` | `func_EM(data; nthreads, spnames)` → `b_est` | `BeemStatic` | beemStatic R package |
 | `network` `FlashWeave` | `learn_network(...)` | `FlashWeave` | **none** |
-| `nullmodel` `betaNTI`/`betaMPD`/`NRI`/`NTI`/`NST` | `nm_julia_*` | `NullModel` | microeco / iCAMP |
+| `nullmodel` `betaNTI`/`betaMPD`/`NRI`/`NTI` | `nm_julia_ses()` / `nm_julia_alpha()` | `NullModel` | microeco / iCAMP |
+| `nullmodel` `NST` | — (R implementation: `cal_NST`) | — | microeco (**not** Julia) |
+| `nullmodel` `Cscore` | `nm_julia_cscore(comm; groups, normalise=TRUE)` | `NullModel` | **none** |
+| `feast` (source tracking) | `st_julia_run(counts, metadata; coverage, flag, em_iterations)` | `SourceTrack` | **none** (the FEAST R package is no longer required) |
+| `batch_correct` (batch correction) | `cq_julia_invoke(mt; batch_col, batch_ref, cov_cols, mode, simple_match, logistic_lasso, quantile_type, lambda_quantile, interplt, delta, taus, seed)` / `cq_julia_tune(...)` | `ConQuR` | **none** |
 
 - Parameter defaults for the three correlation methods must match the GUI `numericInput` widgets: `sparcc_iter=20`,
   `sparcc_boot=100`, `sparcc_perm=100`, `sparcc_th=0.1`, `sparcc_xiter=10`, `threads=1`.

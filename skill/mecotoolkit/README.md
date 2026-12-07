@@ -84,12 +84,12 @@ Ask the agent:
 
 > Check that MecoToolkit is ready to use.
 
-The agent runs `doctor` first, then `probe`. `doctor` reports the app version, the R and Julia backends, missing optional packages, and one of three states:
+The agent runs `doctor` first, then `probe`. `doctor` reports the app version, the skill/app version comparison (`versions`), the R and Julia backends, missing optional packages, and one of three states. When the skill and app versions differ, responses also carry a `skill_update` hint with the update target and instructions:
 
 | State | Meaning | Next step |
 |---|---|---|
 | `ready` | App runtime and core packages available; `parity_verified:true` | Continue to `probe` |
-| `degraded` | Core packages available, but Julia/BLAST/FEAST missing, or a system R is used | Only use tools outside `disabled_tools`; ask before accepting an R fallback |
+| `degraded` | Core packages available, but Julia/BLAST or optional R packages are missing, or a system R is used | Only use tools outside `disabled_tools`; ask before accepting an R fallback. `feast` and `batch_correct` have no R fallback and are disabled when their Julia kernels are missing |
 | `blocked` | No usable R, or core packages missing/too old | Stop and follow the returned install guidance |
 
 `probe` then reports the available tools and reference databases; it does not need a request file. Each of the first `doctor` and `probe` takes about 20–50 seconds because each starts Julia once to verify the null-model backend; `--no-julia` skips that check.

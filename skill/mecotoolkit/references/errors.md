@@ -26,6 +26,9 @@
 | `julia_unavailable` | Julia required but not detected | explicit `network_backend=julia` / FlashWeave |
 | `julia_network_failed` | Julia failed to compute a network (SparCC / Spearman / Pearson / SpiecEasi / beemStatic) | includes `julia_log`; no automatic fallback to R |
 | `julia_metric_failed` | Julia errored on a null-model metric | no automatic fallback to R either |
+| `cscore_needs_julia` | `Cscore` was requested but Julia / the built-in kernel is unavailable | `engine=r`, or the runtime lacks `NullModel`; no R fallback |
+| `id_required` | `feast` has `different_sources_flag=1` but no `id_col` | same interception as the GUI; switch to flag=0 or add an ID column |
+| `batch_ref_required` | `batch_correct` uses `run_mode=standard` but no `batch_ref` is given | same interception as the GUI (it does not pick the first level); options are the batch levels |
 | `pNST_needs_tree` | phylogenetic tree missing | `nst_method=pNST` |
 | `no_tree` | a metric/distance requiring a tree was requested | `alpha(pd=true)`, `beta(unifrac=true)` |
 | `formula_required` | the method requires a model formula | `lm` / `lme` / `multi-anova` / `scheirerRayHare` |
@@ -107,7 +110,17 @@ Do not switch to Python or hand-written R recomputation and claim equivalence.
 | `no_steps` | `preprocess` | at least one of the three parameters is required |
 | `nothing_to_split` | `split` | grouping column has fewer than two levels |
 | `blast_not_runnable` | `blast` | BLAST+ not executable; point `blast_bin` at a working directory |
-| `feast_internal_check` | `feast` | FEAST's own input-validation error was masked; troubleshoot per hint |
+| `no_sourcetrack` | `feast` | the source-tracking engine (built-in SourceTrack) cannot be detected at runtime; no R fallback — reinstall / update the app |
+| `bad_id` | `feast` | `id_col` is not numeric / one sink has several IDs / with flag=1 a sink ID is absent from the sources |
+| `no_conqur` | `batch_correct` | the batch-correction kernel (built-in ConQuR) cannot be detected; no R fallback — reinstall / update the app |
+| `bad_batch_col` | `batch_correct` | `batch_col` missing or not a sample-table column (hint lists the available columns) |
+| `batch_missing` | `batch_correct` | the batch column contains NA; remove or fill those samples first |
+| `few_batch_levels` | `batch_correct` | the batch column has fewer than two levels |
+| `bad_batch_ref` | `batch_correct` | `batch_ref` / `ref_pool` value is not one of the batch levels |
+| `bad_covariates` | `batch_correct` | a covariate column does not exist (or has the same name as the batch column and was dropped) |
+| `bad_run_mode` / `bad_delta` / `bad_nthreads` | `batch_correct` | `run_mode` must be standard/tune; `delta` ∈ (0,0.5); threads ≥ 1 |
+| `conqur_failed` | `batch_correct` | the kernel errored (typically: input is not raw counts, a sample has zero total abundance, or the Tune method pool is empty) |
+| `conqur_empty` / `conqur_apply_failed` | `batch_correct` | the kernel returned an empty matrix / the corrected result cannot be placed back into the microtable |
 | `unhandled` | any tool | uncaught exception; inspect `message` and stderr |
 
 ## Full index (grouped by owning function)
@@ -133,6 +146,14 @@ The same error code may appear in several places; the table below lists its prim
 ### `blast`
 
 `blast_empty` `blast_failed` `blast_not_runnable` `no_biostrings` `no_query` `no_ref`
+
+### `batch_correct`
+
+`bad_batch_col` `batch_missing` `few_batch_levels` `bad_batch_ref` `bad_covariates`
+`bad_run_mode` `bad_delta` `bad_nthreads` `no_conqur` `conqur_failed` `conqur_empty`
+`conqur_apply_failed`
+
+`decision_required` also has `batch_ref_required`: `run_mode=standard` but no `batch_ref` (the same interception as the GUI, which does not pick the first level); the options are the batch levels.
 
 ### `composition`
 
@@ -176,7 +197,9 @@ The same error code may appear in several places; the table below lists its prim
 
 ### `feast`
 
-`bad_group` `bad_source_sink` `feast_empty` `feast_failed` `feast_id_mismatch` `feast_internal_check` `no_feast` `no_source_sink`
+`bad_group` `bad_id` `bad_source_sink` `feast_empty` `feast_failed` `feast_id_mismatch` `no_sourcetrack` `no_source_sink`
+
+`decision_required` also has `id_required`: `different_sources_flag=1` but no `id_col` (the same interception as the GUI); the options are "switch to flag=0" or "add the ID column first".
 
 ### `func`
 
@@ -290,6 +313,8 @@ In success responses, `degraded:true` + `degraded_from:"FlashWeave"` means "Flas
 ### `nullmodel`
 
 `bad_metric` `bad_null_model` `bad_select_group` `no_tree` `nullmodel_degenerate` `nullmodel_empty` `nullmodel_object_failed`
+
+`Cscore` has two more: `decision_required(reason:"cscore_needs_julia")` (Julia unavailable or engine=r; no R fallback) and `julia_metric_failed` (the kernel errored; the metric may optionally be skipped).
 
 ### `phylo`
 

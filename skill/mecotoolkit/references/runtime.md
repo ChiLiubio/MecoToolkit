@@ -13,7 +13,7 @@
 Minimum versions:
 
 - R >= 4.1.0
-- microecoshiny >= 0.4.3 (this skill was validated against 0.4.8)
+- microecoshiny >= 0.4.3 (this skill was validated against 0.5.0)
 - microeco >= 2.4.4
 - jsonlite (used by `mec.R` to emit JSON)
 
@@ -154,8 +154,10 @@ By default, `doctor` starts Julia once to validate `julia.packages` (20–50 s).
 | `runtime.source` | origin (`MECOTOOLKIT_RSCRIPT` / `app_bundle` / `PATH` / `system_R` / `windows_registry`) |
 | `runtime.parity_verified` | `true` only for `app_bundle`; `false` for a system R, which must not be claimed as GUI-consistent |
 | `packages` | jsonlite / microecoshiny / microeco / file2meco plus optional packages (mixOmics / plspm / DESeq2 / edgeR / limma / WGCNA / Boruta / caret / ropls / SRS / ggplot2 / ape) and R-fallback packages (NetCoMi / SpiecEasi / beemStatic) |
-| `julia` | Julia runtime: `available` / `path` / `version` / `bundled` / `project` / `depot` / `packages` (FlashWeave / SparCC / Spearman / PearsonCor / SpiecEasi / BeemStatic / FAPROTAX) / `verified` |
+| `julia` | Julia runtime: `available` / `path` / `version` / `bundled` / `project` / `depot` / `packages` (FlashWeave / SparCC / Spearman / PearsonCor / SpiecEasi / BeemStatic / FAPROTAX / NullModel / SourceTrack / ConQuR) / `verified` |
 | `r_fallback_missing` | missing R-fallback packages (e.g. NetCoMi / SpiecEasi / beemStatic). **Does not affect the GUI's primary path**, only `network_backend="r"`; the corresponding methods then enter `degraded_tools` or `disabled_tools` |
+| `versions` | `doctor`'s version comparison: `skill` (read from the `SKILL.md` frontmatter) / `app` (read from `resources/app.asar/package.json`) / `relation` (`equal` / `skill_older` / `skill_newer` / `unknown`) / `update_available` / `update_target`. When `app` cannot be read it falls back to `probe.pkg_version` (the microecoshiny package version) |
+| `skill_update` | version hint in any tool response: `available` / `update_target` / `skill_version` / `app_version` / `message` / `how_to_update`. Omitted when `available:false` |
 | `disabled_tools` | capabilities genuinely unavailable (both Julia and R fallbacks missing, or no fallback exists) |
 | `degraded_tools` | Julia packages missing but the R fallback is available/unknown: at runtime the user must decide whether to take R; not to be treated as "available and equivalent" |
 | `attempted` | paths already checked and why they failed |

@@ -2,7 +2,7 @@
 
 ## Supported versions
 
-Security fixes are applied to the current `0.4.x` line. Older versions may not
+Security fixes are applied to the current `0.5.x` line. Older versions may not
 receive fixes.
 
 ## Reporting a vulnerability

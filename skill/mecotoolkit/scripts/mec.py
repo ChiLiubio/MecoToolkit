@@ -71,6 +71,11 @@ JULIA_PACKAGE_TOOLS = {
     "SpiecEasi": ["network:SpiecEasi"],
     "BeemStatic": ["network:beemStatic"],
     "FAPROTAX": ["func_faprotax2"],
+    # 2026-12-06: the C-score and source-tracking numerical kernels moved to Julia and neither has an R fallback
+    "NullModel": ["nullmodel:Cscore"],
+    "SourceTrack": ["feast"],
+    # Batch correction (Data preparation -> Batch correction tab) has only the built-in ConQuR kernel
+    "ConQuR": ["batch_correct"],
 }
 
 # These packages serve only the GUI's R fallback path; missing them does not affect the primary Julia path,
@@ -94,6 +99,9 @@ JULIA_R_FALLBACK = {
     "SpiecEasi": "SpiecEasi",
     "BeemStatic": "beemStatic",
     "FAPROTAX": None,  # Julia CLI only; there is no R fallback
+    "NullModel": None,  # C-score has only the built-in Julia kernel (2026-12-06)
+    "SourceTrack": None,  # source tracking has only the built-in SourceTrack engine (2026-12-06)
+    "ConQuR": None,  # batch correction has only the built-in ConQuR kernel (2026-12-06)
 }
 
 
@@ -699,6 +707,188 @@ def _read_cache() -> Optional[Dict[str, Any]]:
 
 
 # ---------------------------------------------------------------------------
+# version check: skill (SKILL.md) vs app (app.asar/package.json)
+# ---------------------------------------------------------------------------
+
+_VERSION_RE = re.compile(r"^v?(\d+(?:\.\d+)*)")
+
+
+def _version_tuple(value: Any) -> Optional[Tuple[int, ...]]:
+    """'0.4.9' -> (0, 4, 9, 0); non-numeric/empty -> None."""
+    if value is None:
+        return None
+    match = _VERSION_RE.match(str(value).strip())
+    if not match:
+        return None
+    parts = [int(x) for x in match.group(1).split(".")]
+    while len(parts) < 4:
+        parts.append(0)
+    return tuple(parts[:4])
+
+
+def _skill_version() -> Tuple[Optional[str], Optional[str]]:
+    override = os.environ.get("MECOTOOLKIT_SKILL_VERSION", "").strip()
+    if override:
+        return override, "env:MECOTOOLKIT_SKILL_VERSION"
+    path = Path(__file__).resolve().parent.parent / "SKILL.md"
+    if not path.is_file():
+        return None, "SKILL.md (not found)"
+    try:
+        text = path.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return None, "SKILL.md (unreadable)"
+    # Scan only the first 40 lines of the frontmatter so that a "version" mention in the body is not mistaken for the version
+    for line in text.splitlines()[:40]:
+        match = re.match(r'^version:\s*["\']?([0-9][^"\'\s]*)', line.strip())
+        if match:
+            return match.group(1), "SKILL.md"
+    return None, "SKILL.md"
+
+
+def _read_asar_package_version(path: Path) -> Optional[str]:
+    """Read package.json's version out of an Electron app.asar without depending on asar tooling."""
+    try:
+        with open(path, "rb") as handle:
+            head = handle.read(4 * 1024 * 1024)
+    except OSError:
+        return None
+    start = head.find(b'{"files":')
+    if start < 0:
+        return None
+    decoder = json.JSONDecoder()
+    try:
+        header, end = decoder.raw_decode(head[start:].decode("utf-8", "replace"))
+    except ValueError:
+        return None
+    node = (header.get("files") or {}).get("package.json")
+    if not isinstance(node, dict):
+        return None
+    try:
+        with open(path, "rb") as handle:
+            handle.seek(start + end + int(node["offset"]))
+            raw = handle.read(int(node["size"]))
+        pkg = json.loads(raw.decode("utf-8", "replace"))
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+    version = pkg.get("version") if isinstance(pkg, dict) else None
+    return str(version) if version else None
+
+
+def _app_version(app_home: Optional[str]) -> Tuple[Optional[str], Optional[str]]:
+    """Prefer the Electron app.asar package.json; a development install may expose resources/app/package.json."""
+    resources = _resources_dir(app_home)
+    candidates: List[Tuple[Path, str]] = []
+    if resources is not None:
+        candidates.append((resources / "app.asar", "app.asar/package.json"))
+        candidates.append((resources / "app" / "package.json", "app/package.json"))
+    if app_home:
+        candidates.append((Path(app_home) / "package.json", "package.json"))
+    for path, source in candidates:
+        if not path.is_file():
+            continue
+        try:
+            if path.name.lower() == "app.asar":
+                version = _read_asar_package_version(path)
+            else:
+                pkg = json.loads(path.read_text(encoding="utf-8", errors="replace"))
+                version = pkg.get("version") if isinstance(pkg, dict) else None
+        except (OSError, ValueError):
+            continue
+        if version:
+            return str(version), source
+    return None, None
+
+
+def _version_state(app_home: Optional[str],
+                   app_fallback: Optional[str] = None) -> Dict[str, Any]:
+    """Compare skill and app versions. When the app version is unreadable, fall back to the microecoshiny version reported by probe."""
+    skill, skill_source = _skill_version()
+    app, app_source = _app_version(app_home)
+    if not app and app_fallback:
+        app, app_source = str(app_fallback), "microecoshiny_package"
+    skill_v, app_v = _version_tuple(skill), _version_tuple(app)
+    relation = "unknown"
+    target = None
+    if skill_v is not None and app_v is not None:
+        if skill_v == app_v:
+            relation = "equal"
+        elif skill_v < app_v:
+            relation, target = "skill_older", "skill"
+        else:
+            relation, target = "skill_newer", "app"
+    return {
+        "skill": skill,
+        "app": app,
+        "skill_source": skill_source,
+        "app_source": app_source,
+        "relation": relation,
+        "update_available": target is not None,
+        "update_target": target,
+    }
+
+
+def _skill_update_block(state: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+    target = state.get("update_target")
+    if not target:
+        return None
+    skill, app = state.get("skill"), state.get("app")
+    if target == "skill":
+        message = (f"The current mecotoolkit skill ({skill}) is older than the MecoToolkit app ({app}); "
+                   "tools/parameters of the newer app may be unavailable, so updating the skill first is recommended.")
+        how = [
+            "Reinstall mecotoolkit from the WorkBuddy skill marketplace",
+            "Or download the latest skill package, replace ~/.workbuddy/skills/mecotoolkit, and restart the session",
+        ]
+    else:
+        message = (f"The current mecotoolkit skill ({skill}) is newer than the MecoToolkit app ({app}); "
+                   "interfaces called by the skill may not exist in the older app, so update the app or switch to a matching skill version.")
+        how = [
+            "Update MecoToolkit to the latest version",
+            "Or switch to a skill package that matches the current app version",
+        ]
+    return {
+        "available": True,
+        "update_target": target,
+        "skill_version": skill,
+        "app_version": app,
+        "message": message,
+        "how_to_update": how,
+    }
+
+
+def _apply_version_info(payload: Dict[str, Any], app_home: Optional[str],
+                        app_fallback: Optional[str] = None,
+                        include_versions: bool = False) -> Dict[str, Any]:
+    """Inject version state into a response: doctor carries a versions block, tool responses carry only skill_update."""
+    if not isinstance(payload, dict):
+        return payload
+    state = _version_state(app_home, app_fallback)
+    if include_versions:
+        payload["versions"] = state
+    update = _skill_update_block(state)
+    if update:
+        payload["skill_update"] = update
+        warning = update["message"]
+        warnings = payload.get("warnings")
+        if isinstance(warnings, list):
+            if warning not in warnings:
+                warnings.append(warning)
+        elif isinstance(warnings, str) and warnings.strip():
+            payload["warnings"] = warnings + " | " + warning
+        elif warnings:
+            payload["warnings"] = [str(warnings), warning]
+        else:
+            payload["warnings"] = [warning]
+        actions = list(update["how_to_update"])
+        existing = payload.get("next_actions")
+        if isinstance(existing, list):
+            payload["next_actions"] = actions + existing
+        elif isinstance(existing, str) and existing.strip():
+            payload["next_actions"] = actions + [existing]
+    return payload
+
+
+# ---------------------------------------------------------------------------
 # payloads
 # ---------------------------------------------------------------------------
 
@@ -789,9 +979,15 @@ def _ready_payload(candidate: Dict[str, Any], app_home: Optional[str],
     if not response.get("has_blast"):
         optional_missing.append("blast")
         disabled_tools.append("blast")
-    if not response.get("has_feast"):
-        optional_missing.append("feast")
-        disabled_tools.append("feast")
+    if not response.get("has_sourcetrack"):
+        # None (not probed because of --no-julia) must not be treated as unavailable: disable only on an explicit False
+        if response.get("has_sourcetrack") is False:
+            optional_missing.append("sourcetrack")
+            disabled_tools.append("feast")
+    if response.get("has_conqur") is False:
+        # Same rule: None (not probed) does not disable; batch correction has no R fallback
+        optional_missing.append("conqur")
+        disabled_tools.append("batch_correct")
     for pkg, tools in OPTIONAL_PACKAGES.items():
         if pkg in packages and not packages[pkg].get("ok"):
             optional_missing.append(pkg)
@@ -849,7 +1045,7 @@ def _ready_payload(candidate: Dict[str, Any], app_home: Optional[str],
             "Julia runtime exists but its package set could not be verified; "
             "run a full probe (without --no-probe) before network runs."
         )
-    return {
+    payload = {
         "ok": True,
         "kind": "doctor",
         "status": status,
@@ -889,6 +1085,8 @@ def _ready_payload(candidate: Dict[str, Any], app_home: Optional[str],
             "For GUI-identical results, use the MecoToolkit bundled runtime (source=app_bundle).",
         ],
     }
+    return _apply_version_info(payload, app_home, response.get("pkg_version"),
+                               include_versions=True)
 
 
 # ---------------------------------------------------------------------------
@@ -1038,6 +1236,7 @@ def cmd_doctor(argv: List[str]) -> int:
                 "For GUI-identical results, use the MecoToolkit bundled runtime (source=app_bundle).",
             ],
         }
+        _apply_version_info(payload, app_home, None, include_versions=True)
         _write_cache(ready, app_home)
         return _emit(payload, out_path, pretty)
 
@@ -1092,6 +1291,8 @@ def cmd_run(argv: List[str]) -> int:
                 candidate = item
                 break
         app_home = _discover_app_home(app_homes)
+    if app_home is None:
+        app_home = _discover_app_home(app_homes)
 
     if candidate is None:
         attempted = [
@@ -1109,6 +1310,7 @@ def cmd_run(argv: List[str]) -> int:
             ],
             kind="run",
         )
+        _apply_version_info(payload, app_home)
         return _emit(payload, out_path)
 
     result = _run(
@@ -1126,10 +1328,24 @@ def cmd_run(argv: List[str]) -> int:
             ["Re-run doctor and check the Rscript path."],
             kind="run",
         )
+        _apply_version_info(payload, app_home)
         return _emit(payload, out_path)
 
     stdout = (result.get("stdout") or "").strip()
     if stdout:
+        obj = _parse_json(stdout)
+        if obj is not None:
+            _apply_version_info(obj, app_home)
+            text_out = json.dumps(obj, ensure_ascii=False)
+            if out_path:
+                try:
+                    Path(out_path).parent.mkdir(parents=True, exist_ok=True)
+                    Path(out_path).write_text(text_out + "\n", encoding="utf-8")
+                except OSError:
+                    pass
+            sys.stdout.write(text_out + "\n")
+            sys.stdout.flush()
+            return 0
         sys.stdout.write(stdout + "\n")
         sys.stdout.flush()
         if out_path and not Path(out_path).exists():
@@ -1142,6 +1358,14 @@ def cmd_run(argv: List[str]) -> int:
 
     if out_path and Path(out_path).is_file():
         text = Path(out_path).read_text(encoding="utf-8", errors="replace")
+        obj = _parse_json(text)
+        if obj is not None:
+            _apply_version_info(obj, app_home)
+            text = json.dumps(obj, ensure_ascii=False)
+            try:
+                Path(out_path).write_text(text + "\n", encoding="utf-8")
+            except OSError:
+                pass
         sys.stdout.write(text if text.endswith("\n") else text + "\n")
         sys.stdout.flush()
         return 0
@@ -1156,6 +1380,7 @@ def cmd_run(argv: List[str]) -> int:
         kind="run",
     )
     payload["stderr"] = _tail(result.get("stderr", ""))
+    _apply_version_info(payload, app_home)
     return _emit(payload, out_path)
 
 

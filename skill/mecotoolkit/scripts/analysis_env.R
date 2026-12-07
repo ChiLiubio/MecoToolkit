@@ -1572,19 +1572,78 @@ do_nullmodel <- function() {
       out$NST <- head_df(nst_main)
     }
     out$nst_method <- nst_method
+    # NST goes through R (save_nst_tables bypasses save_one), so register it here:
+    # (1) so backend is correctly summarized as mixed (NST=R + Cscore=Julia);
+    # (2) so the "all metrics degenerate" check includes NST -- otherwise Cscore
+    #     returning NaN for core taxa (a normal result with normalise=TRUE) would
+    #     make the whole nullmodel run look degenerate.
+    used_r <- c(used_r, "NST")
+    num_col <- names(nst_main)[vapply(nst_main, is.numeric, logical(1))][1]
+    if (!is.na(num_col)) {
+      v_nst <- nst_main[[num_col]]
+      metric_state[["NST"]] <- list(finite = sum(!is.na(v_nst)), total = length(v_nst))
+    }
   }
   if ("Cscore" %in% which) {
-    # cal_Cscore() differs from other methods: it **returns a numeric value directly** and does not write self$res_Cscore.
-    # The old implementation read res_Cscore (always NULL) -> as.data.frame(NULL) with 0 rows -> silently skipped, so Cscore never produced output.
+    # 2026-12-06: the GUI's C-score now uses the built-in Julia kernel (bitset + popcount,
+    # memory O(p·ceil(n/64)), no more n_taxa² Cmax matrix), with **no R fallback**.
+    # Same rule as the GUI: without Julia, stop and let the user decide; never silently
+    # fall back to the bipartite R implementation (thousands of times slower and OOM at 30k taxa).
+    if (identical(engine, "r") || !julia_ok_nm) {
+      decision_required(
+        reason = "cscore_needs_julia",
+        message = paste0(
+          "Cscore now uses the built-in Julia kernel (the GUI also has only this path and no longer uses the bipartite R implementation); ",
+          "current engine=", engine, ", Julia available=", julia_ok_nm, "."),
+        options = list(
+          list(id = "drop_cscore", label = "Skip Cscore and run only the other metrics",
+               patch = list(metrics = setdiff(which, "Cscore"))),
+          list(id = "use_julia", label = "Rerun with the Julia engine (engine=julia)",
+               patch = list(engine = "julia"))),
+        gui_module = "mod_nullmodel",
+        extra = list(julia_available = julia_ok_nm))
+    }
     cscore_group <- as.character(req_get("cscore_group") %||% "")[1]
     if (nzchar(cscore_group) && !cscore_group %in% colnames(mt$sample_table)) {
       fail("bad_group", sprintf("cscore_group '%s' is not a column of sample_table", cscore_group),
            "Pass cscore_group only when you want per-group C-score; omit it for the whole dataset.")
     }
+    fn <- meco_fn("nm_julia_cscore")
+    if (is.null(fn)) {
+      fail("runtime_incompatible",
+           "the installed microecoshiny has no C-score engine (added 2026-12-06)",
+           "Reinstall / update MecoToolkit so that R/fct_nullmodel_julia.r::nm_julia_cscore ships with it.")
+    }
+    groups <- NULL
+    if (nzchar(cscore_group)) {
+      st_cs <- tryCatch(tnm$sample_table, error = function(e) mt$sample_table)
+      groups <- as.character(st_cs[[cscore_group]])
+      comm_cs <- tnm$data_comm
+      if (length(groups) != nrow(comm_cs)) {
+        # After filtering, data_comm may have fewer rows than sample_table: align by row names
+        groups <- as.character(mt$sample_table[rownames(comm_cs), cscore_group])
+      }
+      if (anyNA(groups)) {
+        fail("bad_group", sprintf("cscore_group '%s' contains missing values", cscore_group),
+             "The GUI also blocks a grouping column with NA; fill it in before running.")
+      }
+    }
+    cs_dir <- nm_tmpdir("cscore")
+    on.exit(unlink(cs_dir, recursive = TRUE, force = TRUE), add = TRUE)
     v <- tryCatch(
-      tnm$cal_Cscore(by_group = if (nzchar(cscore_group)) cscore_group else NULL),
-      error = function(e) { out$warnings <<- warn_push(out$warnings, conditionMessage(e)); NULL })
-    d <- NULL
+      fn(comm = tnm$data_comm, groups = groups, normalise = TRUE, dir = cs_dir),
+      error = function(e) {
+        julia_failed <<- TRUE
+        decision_required(
+          reason = "julia_metric_failed",
+          message = paste0("the built-in backend failed to compute C-score: ", conditionMessage(e),
+                           ". C-score has no R fallback (nor does the GUI); please decide."),
+          options = list(
+            list(id = "drop_cscore", label = "Skip Cscore and keep the other metrics",
+                 patch = list(metrics = setdiff(which, "Cscore"))),
+            list(id = "retry_cscore", label = "Retry once unchanged", patch = list())),
+          gui_module = "mod_nullmodel")
+      })
     if (!is.null(v) && length(v)) {
       d <- if (length(v) == 1L) {
         data.frame(Cscore = as.numeric(v))
@@ -1592,14 +1651,14 @@ do_nullmodel <- function() {
         data.frame(Group = names(v), Cscore = as.numeric(v), stringsAsFactors = FALSE)
       }
       out$cscore_group <- if (nzchar(cscore_group)) cscore_group else NULL
+      save_one(d, "Cscore", "Cscore", src = "julia")
     }
-    save_one(d, "Cscore", "Cscore")
   }
 
   out$files <- written
   out$julia_metrics <- used_julia
   out$r_metrics <- used_r
-  out$r_only_metrics <- intersect(which, c("NST", "Cscore"))
+  out$r_only_metrics <- intersect(which, "NST")
   # backend reflects the actual execution path: julia / r / r_fallback (Julia tried but fell back to R) / mixed
   out$backend <- if (length(used_julia) && length(used_r)) {
     "mixed"
@@ -1617,9 +1676,13 @@ do_nullmodel <- function() {
     out$message <- "no null-model metric succeeded"
     if (length(out$warnings)) out$hint <- "See warnings: the metric may need a tree, a grouping column, or less strict filter_thres."
   } else {
-    # Do not report success when all metrics are degraded: all NA off the diagonal (e.g. only a zero diagonal) counts as degraded
+    # Do not report success when all metrics are degraded: all NA off the diagonal (e.g. only a zero diagonal) counts as degraded.
+    # Exception: NaN from Cscore is a **legitimate result** (with normalise=TRUE, if any taxon occurs in
+    # every sample the whole group becomes NaN, which is common for core taxa in real data; the GUI also
+    # shows NaN directly), so it does not participate in the "all metrics degraded" check and only keeps an all-NA warning.
     nearly_empty <- function(s) s$total == 0 || (s$finite / s$total) < 0.1
-    degenerate <- length(metric_state) > 0 && all(vapply(metric_state, nearly_empty, logical(1)))
+    deg_states <- metric_state[setdiff(names(metric_state), "Cscore")]
+    degenerate <- length(deg_states) > 0 && all(vapply(deg_states, nearly_empty, logical(1)))
     if (degenerate) {
       out$ok <- FALSE; out$error <- "nullmodel_degenerate"
       out$message <- "every requested metric returned almost only NA values"

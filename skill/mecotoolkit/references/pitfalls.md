@@ -19,7 +19,7 @@
 - **Zero edges is not a crash**: `network_no_edge` is a result. Do not switch engines or relax thresholds to meaningless values just to "get a figure" — report it as-is and suggest how to relax sensibly.
 - **Double thresholds in COR**: tightening both `cor_cut` and `p_thres` easily yields zero edges; first narrow the data with `preprocess(filter_thres=0.001~0.01)`, then relax gradually.
 - **`plot_network()` returns NULL**: it draws directly to the current device, so a headless environment must open a `png()` device explicitly; `ggsave` cannot get an object from it.
-- **Memory**: `network` / `nullmodel` / `ml` on 30,000 ASVs × 90 samples can consume several GB; first narrow the data with `preprocess(filter_thres=0.001~0.01)`.
+- **Memory**: `network` / `ml` (and `NRI`/`NTI` on the R path) on 30,000 ASVs × 90 samples can consume several GB; first narrow the data with `preprocess(filter_thres=0.001~0.01)`. Since 2026-12-06 `Cscore` uses the built-in bitset kernel and no longer builds a p² matrix, so this scale needs only tens of MB.
 - **Do not confuse `betaNTI` with `betaMPD`**: the former corresponds to `cal_ses_betamntd`, the latter to `cal_ses_betampd`.
 
 ## Diversity and environment
@@ -41,12 +41,26 @@
 - **`WGCNA` must be attached** (`library(WGCNA)`): with only `requireNamespace`, the internal `cor()` in `blockwiseModules` resolves to `stats::cor` and raises `unused arguments (weights.x=...)`.
 - **`DESeq2::vst()` refuses to run with fewer than nsub (1000) genes**; the GUI's `trans_vst_matrix()` uses `varianceStabilizingTransformation()` on small data, and the skill reuses that function and returns `vst_method` in the response, with no extra silent fallback.
 
+## Batch correction
+
+- **Raw counts only**: `batch_correct` uses a count model. CLR / relative-abundance / rarefied proportion matrices either raise `conqur_failed` or (worse) are silently treated as counts; first confirm that `info` reports integer counts for the otu table. Samples with zero total abundance must go through `preprocess` first.
+- **`batch_ref` must be named**: the GUI does not pick the first batch automatically, and neither does the skill. A missing value returns `decision_required(reason:"batch_ref_required")` with the levels as options — do not substitute `levels()[1]` yourself.
+- **The artifact is a new dataset**: `*_conqur.rds` sits next to the original and the original is untouched; the `dataset` field already points to the new file, while `source_dataset` is only the provenance record.
+- **Tune is expensive**: it fits once per prevalence bin × reference batch × method, so a few to tens of minutes is normal. Start with `taus:"fast"` and only the necessary candidates; if `conqur_failed` mentions an empty method pool, the `quantile_type` / `lambda_quantile` combination is usually invalid.
+- **`final_ref` of Tune_ConQuR**: Tune evaluates every candidate reference batch and then picks the one with the lowest overall batch R², so `batch_ref` has no effect in tune mode.
+
 ## Function prediction
 
 - **`min_identity` of `func_tax4fun2` is a percentage** (default 97, range 80–100), not a 0–1 fraction; passing 0.97 returns `bad_param`. The result fields are `res_tax4fun2_pathway` / `res_tax4fun2_KO` (there is no `res_tax4fun2`), and a single call exports both tables; aFRI/rFRI are computed only when `fri=true`.
 - **Tax4Fun2 requires `rep_fasta`**: without representative sequences in the dataset it fails before alignment; run `import` with `seqs.qza` / a fasta first.
 - **`mode` of FAPROTAX2**: defaults to `taxonomy` (only `tax_table` needed); `sequence` requires `rep_fasta` and is noticeably slower. `low_memory` applies only to `sequence`; passing `true` under taxonomy returns `unsupported_option`.
 - **FAPROTAX2 is not the same as `func`**: `func` uses microeco's built-in FAPROTAX 1.x table; `func_faprotax2` is the GUI's reference-tree inference (Julia `FAPROTAX` package + official reference database).
+
+## Version mismatch
+
+- **`skill_update` is not an error**: `ok:true` together with `skill_update.available:true` only means the skill and the app versions differ; relay `message` / `how_to_update` to the user instead of treating it as an execution failure or editing the skill yourself.
+- **`versions.app` unreadable** (system R, non-Electron development mode, asar parsing failure) yields `relation:"unknown"`; do not guess versions and do not suggest an update.
+- **Remind once per session**: `skill_update` appears in every tool response; do not repeat it for each call.
 
 ## Other
 

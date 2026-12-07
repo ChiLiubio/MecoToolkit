@@ -465,6 +465,8 @@ do_func_faprotax2 <- function() {
     microecoshiny:::faprotax2_export_inputs(mt, work, mode = mode),
     error = function(e) {
       msg <- conditionMessage(e)
+      # The CJK alternatives below intentionally match the upstream package's Chinese error text;
+      # they are functional patterns, not documentation, and must not be translated.
       hint <- if (identical(mode, "sequence") && grepl("代表序列|rep_fasta", msg)) {
         "sequence mode requires representative sequences: import with QIIME2 seqs.qza / a fasta, or switch to mode=taxonomy."
       } else if (grepl("分类学|分类表", msg)) {
@@ -814,89 +816,151 @@ do_ml <- function() {
 }
 
 # ---- FEAST -----------------------------------------------------------------
-
+# ---- Source tracking (feast) ------------------------------------------------
+#
+# 2026-12-06: the GUI's source-tracking module no longer depends on the FEAST R package and uses
+# the built-in SourceTrack engine instead (Julia; cell-for-cell agreement with R FEAST 0.1.0
+# within 1e-12, tens of times faster). The skill reuses microecoshiny's backend bridge functions
+# so it runs the same implementation and produces the same numbers as the GUI.
+#
+# Correspondence with the GUI (mod_feast.r):
+#   source_sink_col        -> feast_sourcesink_col
+#   env_col                -> feast_env_col
+#   id_col                 -> feast_id_col (omitted = automatic numbering, allowed only with flag=0)
+#   different_sources_flag -> feast_different_sources (GUI default 1)
+#   coverage               -> feast_coverage (0/empty = automatic, minimum depth of the first sink group)
+#   em_iterations          -> feast_em_iterations (default 1000)
 do_feast <- function() {
   x <- load_mt(); mt <- x$mt
   outdir <- pick_outdir()
-  if (!requireNamespace("FEAST", quietly = TRUE)) {
-    fail("no_feast", "FEAST package is not installed in this runtime")
+
+  st_run <- meco_fn("st_julia_run")
+  st_meta <- meco_fn("st_metadata_from_samples")
+  st_backend <- meco_fn("st_julia_backend")
+  st_msg <- meco_fn("st_metadata_message")
+  if (is.null(st_run) || is.null(st_meta) || is.null(st_backend)) {
+    fail("runtime_incompatible",
+         "the installed microecoshiny has no source-tracking engine (added 2026-12-06)",
+         "Reinstall / update MecoToolkit so that R/fct_sourcetrack_julia.r ships with it.")
   }
+  be <- tryCatch(st_backend(), error = function(e) NULL)
+  if (!isTRUE(be$ok)) {
+    fail("no_sourcetrack",
+         paste0("source-tracking engine is unavailable: ", be$reason %||% "unknown"),
+         "The app ships this engine; reinstall MecoToolkit. There is no R fallback (the GUI has none either).")
+  }
+
   st <- mt$sample_table
   env_col <- as.character(req_get("env_col") %||% group_pick(mt, req_get("group")))
   ss_col <- as.character(req_get("source_sink_col") %||% "")
+  id_col <- as.character(req_get("id_col") %||% "")
+  flag <- int_or(req_get("different_sources_flag"), 1L)
+  if (!flag %in% c(0L, 1L)) {
+    fail("bad_param", sprintf("different_sources_flag must be 0 or 1, got %s", flag))
+  }
   if (!nzchar(ss_col) || !ss_col %in% colnames(st)) {
     fail("no_source_sink", "req.source_sink_col must name a column containing Source/Sink labels")
   }
   if (!env_col %in% colnames(st)) fail("bad_group", sprintf("column '%s' not found", env_col))
-
-  ss <- as.character(st[[ss_col]])
-  sink_mask <- grepl("sink", ss, ignore.case = TRUE)
-  source_mask <- grepl("source", ss, ignore.case = TRUE)
-  if (!any(sink_mask) || !any(source_mask)) {
-    fail("bad_source_sink", "the SourceSink column must contain both Source and Sink labels",
-         "FEAST needs a sample-table column whose values include 'Source' and 'Sink'; pass source_sink_col naming that column.")
+  if (nzchar(id_col) && !id_col %in% colnames(st)) {
+    fail("bad_id", sprintf("id_col '%s' is not a column of sample_table", id_col))
   }
 
-  # Aggregate by taxonomic rank before running, to avoid 30,000 rows overwhelming FEAST
+  # Aggregate by taxonomic rank before running (the GUI does not aggregate; the skill defaults
+  # to Genus to avoid 30,000-row inputs)
   level <- taxa_col(mt, req_get("taxa_level"), "Genus")
   work <- microeco::clone(mt)
   if (!is.null(level) && !identical(level, "OTU")) {
     work <- tryCatch(work$merge_taxa(taxa = level), error = function(e) work)
   }
-  otu <- as.matrix(work$otu_table)
-  storage.mode(otu) <- "integer"
+  # The engine expects samples x taxa (the old R FEAST interface used the same layout; older
+  # versions of this skill passed it transposed)
+  counts <- t(as.matrix(work$otu_table))
+  if (anyNA(counts)) fail("bad_param", "the abundance table contains NA")
+  if (any(counts != trunc(counts))) {
+    fail("bad_param", "the abundance table contains non-integer values; source tracking needs integer counts")
+  }
+  storage.mode(counts) <- "integer"
+  if (is.null(rownames(counts)) || is.null(colnames(counts))) {
+    fail("baseline_mismatch", "otu_table has no sample/taxa row or column names")
+  }
 
-  meta <- data.frame(Env = as.character(st[[env_col]]),
-                     SourceSink = ss, id = NA_real_, stringsAsFactors = FALSE)
-  rownames(meta) <- rownames(st)
-  for (i in seq_along(which(sink_mask))) meta$id[which(sink_mask)[i]] <- i
-
-  # FEAST intersects by column/row names internally; align before passing to avoid its sprintf flaw masking the real cause
-  common <- intersect(colnames(otu), rownames(meta))
-  if (length(common) != nrow(meta)) {
+  common <- intersect(rownames(st), rownames(counts))
+  if (length(common) != nrow(counts)) {
     fail("feast_id_mismatch",
          sprintf("otu columns (%d) and metadata rows (%d) share only %d ids",
-                 ncol(otu), nrow(meta), length(common)),
+                 nrow(counts), nrow(st), length(common)),
          "Check that sample names in otu_table and sample_table are identical.")
   }
-  otu <- otu[, common, drop = FALSE]
-  meta <- meta[common, , drop = FALSE]
+  st <- st[common, , drop = FALSE]
+  counts <- counts[common, , drop = FALSE]
+
+  meta_res <- st_meta(st, env_col, ss_col,
+                      if (nzchar(id_col)) id_col else NULL,
+                      different_sources_flag = flag)
+  if (!isTRUE(meta_res$ok)) {
+    code <- meta_res$code
+    msg <- if (is.null(st_msg)) code else st_msg(code, function(zh, en) en)
+    if (identical(code, "id_required")) {
+      decision_required(
+        reason = "id_required",
+        message = paste0(msg,
+                         " With different_sources_flag=1 the GUI likewise requires an ID column and never numbers sinks automatically."),
+        options = list(
+          list(id = "use_same_sources",
+               label = "Switch to same-sources (flag=0; sinks are numbered 1..N automatically)",
+               patch = list(different_sources_flag = 0L)),
+          list(id = "add_id_column",
+               label = "I will add an id column to the sample table and rerun (flag=1)",
+               patch = list())),
+        gui_module = "mod_feast")
+    }
+    if (code %in% c("no_env", "no_sourcesink")) fail("bad_group", msg)
+    if (code %in% c("ss_missing", "no_sink", "no_source")) {
+      fail("bad_source_sink", msg,
+           "Source tracking needs a sample-table column whose values include 'Source' and 'Sink'; pass source_sink_col naming that column.")
+    }
+    fail("bad_id", msg,
+         "id must be numeric, one unique value per sink, and (when flag=1) shared with its sources.")
+  }
+  meta <- meta_res$metadata
+
+  coverage <- int_or(req_get("coverage"), 0L)
+  if (is.na(coverage) || coverage <= 0) coverage <- NULL
+  em_iterations <- int_or(req_get("em_iterations"), 1000L)
+
+  d <- file.path(tempdir(), sprintf("feast_run_%s", format(Sys.time(), "%Y%m%d%H%M%S")))
+  on.exit(unlink(d, recursive = TRUE, force = TRUE), add = TRUE)
 
   res <- tryCatch(
-    FEAST::FEAST(C = otu, metadata = meta,
-                 EM_iterations = int_or(req_get("em_iterations"), 1000L),
-                 COVERAGE = NULL,
-                 different_sources_flag = 0),
-    error = function(e) {
-      msg <- conditionMessage(e)
-      if (grepl("too few arguments", msg, fixed = TRUE)) {
-        fail("feast_internal_check",
-             "FEAST aborted inside its own input check (the package masks the real reason with a broken sprintf)",
-             "Typical causes: sink/source counts too unbalanced, zero-depth sample, or a group with a single source. Try a coarser taxa_level or fewer groups.")
-      }
-      fail("feast_failed", msg)
-    })
-
-  if (is.null(res)) fail("feast_empty", "FEAST returned no result")
-  if (is.list(res) && !is.data.frame(res)) {
-    flat <- lapply(names(res), function(n) {
-      v <- res[[n]]
-      if (is.data.frame(v) || is.matrix(v)) {
-        d <- as.data.frame(v); d$Item <- rownames(d); rownames(d) <- NULL; d
-      } else if (is.atomic(v) && length(v) > 1) {
-        data.frame(Index = seq_along(v), Value = as.numeric(v), Item = n)
-      } else NULL
-    })
-    flat <- flat[!vapply(flat, is.null, logical(1))]
-    if (length(flat)) res <- do.call(rbind, flat)
+    st_run(counts = counts,
+           sample_ids = rownames(counts),
+           taxa_ids = colnames(counts),
+           metadata = meta,
+           coverage = coverage,
+           different_sources_flag = flag,
+           em_iterations = em_iterations,
+           dir = d),
+    error = function(e) fail("feast_failed", conditionMessage(e),
+                             "Retry once; if it persists check the app log. No R fallback is attempted."))
+  props <- res$proportions
+  if (is.null(props) || !is.data.frame(props) || !nrow(props)) {
+    fail("feast_empty", "the source-tracking engine returned no result")
   }
-  res <- as.data.frame(res)
-  csv <- save_csv(res, file.path(outdir, "feast_result.csv"))
+  csv <- save_csv(as.data.frame(props), file.path(outdir, "feast_result.csv"), rn = TRUE)
 
   emit(list(ok = TRUE, tool = "feast", dataset = x$path, file = csv,
             env_col = env_col, source_sink_col = ss_col,
-            n_sink = sum(sink_mask), n_source = sum(source_mask),
-            n = nrow(res), preview = head_df(res),
-            code = sprintf('FEAST::FEAST(C = otu, metadata = meta, EM_iterations = %d, different_sources_flag = 0)\n',
-                           int_or(req_get("em_iterations"), 1000L))))
+            id_col = if (nzchar(id_col)) id_col else NULL,
+            different_sources_flag = flag,
+            coverage = if (is.null(coverage)) "auto" else coverage,
+            em_iterations = em_iterations,
+            n_sink = sum(meta_res$sink_mask), n_source = sum(!meta_res$sink_mask),
+            seed = res$seed %||% NULL,
+            backend = "julia",
+            n = nrow(props), preview = head_df(props),
+            code = sprintf("# source tracking (built-in engine, no FEAST R package)\n# samples=%d taxa=%d different_sources_flag=%d coverage=%s em_iterations=%d\n",
+                           nrow(counts), ncol(counts), flag,
+                           if (is.null(coverage)) "auto" else as.character(coverage),
+                           em_iterations)))
 }
