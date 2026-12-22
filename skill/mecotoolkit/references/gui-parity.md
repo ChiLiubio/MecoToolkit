@@ -40,9 +40,9 @@
 | GUI module | tool | GUI default / key inputs | Artifacts |
 |---|---|---|---|
 | `mod_trans_dataprep` | `import(domain=transcriptome)` | count matrix + gene annotation (first column `gene_id`) | `trans_dataset.rds` |
-| `mod_trans_de` | `trans_de` | DESeq2-Wald / DESeq2-LRT / edgeR-QLF / edgeR-LRT / limma-voom; `alpha=0.05`, `lfc=1` (`trans_de_lfc_threshold` defaults to 1) | `trans_de_<method>.csv` + volcano plot |
-| `mod_trans_enrich` | `trans_enrich` | GO (BP/CC/MF) / KEGG; needs `org.*.eg.db` | `trans_enrich_*.csv` |
-| `mod_trans_wgcna` | `trans_wgcna` | minimum module size / merge height / number of top variable genes | module table + module–trait table + plots |
+| `mod_trans_de` | `trans_de` | DESeq2-Wald / DESeq2-LRT / edgeR-QLF / edgeR-LRT / limma-voom; `alpha=0.05`, `lfc=1` (`trans_de_lfc_threshold` defaults to 1); `trans_de_covariates` covariates (fixed effects before the design variable); `trans_de_lfc_shrink` on by default (DESeq2-Wald only) | `trans_de_<method>.csv` + volcano plot |
+| `mod_trans_enrich` | `trans_enrich` | ORA: GO (BP/CC/MF/ALL) / KEGG, needs `org.*.eg.db`; `ora_simplify_go` off by default (GO redundancy reduction); `ora_use_universe` on by default (background = genes actually tested in DE, falling back to QC-filtered / all features); GSEA: `gsea_db` go/kegg/custom with the ranking statistic generated from the DE result columns, seed 123; `enrich_organism` uses the 13 KEGG organism codes such as hsa | `trans_enrich_*.csv` |
+| `mod_trans_wgcna` | `trans_wgcna` | `wgcna_input_method` default vst, `wgcna_ntop` 5000, `wgcna_filter_by` variance, `wgcna_min_expr` 10, `wgcna_net_type` signed, `wgcna_cor_type` bicor, `wgcna_power_max` 20, `wgcna_r2_cut` 0.85, `wgcna_deep_split` 2, `wgcna_min_module_size` 30, `wgcna_merge_cut` 0.25, `wgcna_max_block` 5000, `wgcna_mt_cor` bicor | module table + module–trait table + plots |
 
 ## Multiomics / Genome
 
@@ -73,3 +73,6 @@
 | GUI FlashWeave log panel | the skill writes logs to `flashweave.log` and includes `julia_log` in the response | equivalent |
 | GUI `mod_norm` (standalone normalization module) | folded into the `norm` parameter of `preprocess` | equivalent, but the skill has no standalone norm tool |
 | GUI `mod_kb` (knowledge base) | no corresponding tool | no guarantee |
+| GUI `mod_cloud` (Cloud Computing: genome annotation Bakta / metabolic gapseq+SMETANA / community metabolic simulation gapseq+dFBA / community steady-state MICOM+ctFBA; top-level navigation since 2026-12-20) | cloud-only (VIP only, needs an online account); the skill is a local headless tool | `not_implemented`; say honestly that it is not provided and do not approximate locally |
+| `mod_community_intro` / `mod_metab_sim_intro` (intro landing pages) | GUI navigation pages only | no corresponding tool |
+| GUI `mod_preprocess` missing-value imputation tab and data transformation | folded into the `impute` + `impute_method` and `transform` parameters of `preprocess` | equivalent; `impute=true` writes a new dataset `<stem>_imputed.rds` |

@@ -88,6 +88,8 @@
 - When `r2_after >= r2_before` the response carries `warnings` (batch R² did not decrease; first suspect that the batch column contains biological signal).
 - Subsequent tools should take `dataset` (the new path) as input; do not pass `source_dataset` onward.
 
+Addendum (2026-12-17): `trans_de` additionally returns `covariates` and `lfc_shrink` (DESeq2-Wald only); `trans_enrich` additionally returns `analysis` / `n_universe` (GSEA also returns `rank_metric`); `trans_wgcna` additionally returns `net_type` / `cor_type` / `trait_cor` and `power_compromise`; `metab_mva` additionally returns `ncomp` and `ncomp_requested`; `preprocess` with `impute=true` points `dataset` to `<stem>_imputed.rds`.
+
 ## 3. Degraded: core available, optional components missing
 
 ```json

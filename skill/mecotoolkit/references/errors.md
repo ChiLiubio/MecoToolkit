@@ -342,11 +342,15 @@ In success responses, `degraded:true` + `degraded_from:"FlashWeave"` means "Flas
 
 ### `trans_de`
 
-`bad_contrast` `bad_group` `bad_method` `de_empty` `no_deseq2` `no_edger` `no_limma`
+`bad_contrast` `bad_covariates` `bad_group` `bad_method` `de_empty` `no_deseq2` `no_edger` `no_limma`
+
+`bad_covariates`: a column in `covariates` is not in sample_table, or that column contains missing values (covariates must have no NA).
 
 ### `trans_enrich`
 
-`bad_organism` `bitr_failed` `no_clusterprofiler` `no_gene_column` `no_genes` `no_orgdb`
+`bad_organism` `bad_param` `bitr_failed` `enrich_empty` `gsea_rank_failed` `no_clusterprofiler` `no_de_file` `no_gene_column` `no_genes` `no_orgdb`
+
+`no_de_file` / `gsea_rank_failed`: `analysis="gsea"` without `de_file`, or the table has no usable statistic column (`stat` / `t` / `F` / `LR` / `log2FoldChange`).
 
 ### `trans_qc`
 
@@ -354,7 +358,7 @@ In success responses, `degraded:true` + `degraded_from:"FlashWeave"` means "Flas
 
 ### `trans_wgcna`
 
-`no_deseq2` `no_wgcna` `soft_threshold_failed` `wgcna_failed`
+`bad_param` `filter_too_strict` `no_deseq2` `no_wgcna` `soft_threshold_failed` `wgcna_failed`
 
 ### `venn`
 

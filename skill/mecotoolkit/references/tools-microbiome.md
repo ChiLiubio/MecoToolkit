@@ -11,7 +11,7 @@
 | `import` | Build a microtable | `files` or `dir`, `names`, `domain`, `expect` | `dataset.rds`, `roles.json`, `import_code.R` |
 | `info` | Dataset summary | `dataset` | dimensions / grouping columns / numeric columns |
 | `detect` | Determine which omics domain a dataset belongs to | `dataset`, `metab_dataset` | `domains` / `joint` / `available` / `note` |
-| `preprocess` | Filtering / rarefaction / normalization | `filter_thres`, `rarefy_depth`, `norm` | writes `dataset.rds` in place |
+| `preprocess` | Filtering / rarefaction / normalization / transformation / imputation | `filter_thres`, `rarefy_depth`, `norm`, `transform`(alias `trans_method`), `impute` + `impute_method` | the first four write `dataset.rds` in place; `impute=true` writes `<stem>_imputed.rds` and returns it as `dataset` |
 | `batch_correct` | Batch correction (ConQuR conditional quantile regression) | `batch_col`(required), `batch_ref`(required for standard), `covariates`, `run_mode`(standard/tune), `mode`(conqur/conqur_libsize), `simple_match`, `quantile_type`, `lambda_quantile`, `interplt`, `delta`, `taus`, `seed`, `nthreads`; tune additionally takes `ref_pool` / `*_pool` / `frequency_l` / `frequency_u` / `cutoff` | **new dataset** `*_conqur.rds` (the original is untouched) + `batchcorr_diagnostics.csv` / `batchcorr_run_stats.csv` / `batchcorr_batch_r2.csv` |
 | `split` | Split into multiple datasets by group | `group` | `split/split_<level>.rds` + summary |
 | `merge` | Aggregate samples or taxa | `mode`(samples/taxa), `group` / `taxa_level` | `merged_*.rds` (**new dataset; the original file is not overwritten**) |

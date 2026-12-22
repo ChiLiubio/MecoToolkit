@@ -21,7 +21,7 @@ The skill is a documented subset of the GUI. When a method exists in the GUI but
 - A fixed entry point (`scripts/mec.py`) with one subcommand per analysis tool. Always invoke this launcher; `mec.R` is an internal dispatcher.
 - A JSON-in / JSON-out contract: requests are written to files, results come back as JSON, artefacts are written to a directory you choose.
 - Guardrails the agent is instructed to follow: run `doctor` first, verify dataset dimensions after import, never guess parameters, keep large tables on disk instead of in the conversation, and never run two calls against the same dataset concurrently.
-- The same code the GUI writes to its `.R` companion files is returned by the skill in its `code` field, so every agent-run analysis can be reproduced by hand. The `code` field is provenance for audit, not an instruction for the agent to execute.
+- The same code the GUI writes into its `<stem>_log.md` sidecar files is returned by the skill in its `code` field, so every agent-run analysis can be reproduced by hand. The `code` field is provenance for audit, not an instruction for the agent to execute.
 
 ## Prerequisites
 

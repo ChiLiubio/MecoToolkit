@@ -1,6 +1,6 @@
 ---
 name: mecotoolkit
-version: 0.5.0
+version: 0.6.0
 display_name: "MecoToolkit Multi-omics Analysis Kernel"
 display_name_en: "MecoToolkit Multi-omics Analysis Kernel"
 description: "Headless multi-omics analysis via the local MecoToolkit R kernel: microbiome (alpha/beta diversity, composition, core taxa, differential abundance, env factors, networks, null models, function prediction, phylogeny, niche, ML, source tracking, batch correction), metabolome (differential metabolites, PCA/PLS-DA/OPLS-DA, KEGG pathways, MetOrigin origin inference, metabolite-microbe links), transcriptome (QC/VST, DESeq2/edgeR/limma DE, GO/KEGG enrichment, WGCNA), metagenome HUMAnN import, multi-omics DIABLO/sPLS and PLS-PM, and NCBI genome download + GBFF annotation. Use when the user analyzes 16S/18S/ITS amplicon data, QIIME2 artifacts, feature tables, OTU/ASV or metabolome matrices, RNA-seq count matrices, or mentions MecoToolkit, microeco, microecoshiny, MetOrigin, WGCNA, DIABLO, ConQuR, or batch correction. Run doctor first to validate the runtime; if unavailable, report install guidance and never fabricate results."
@@ -103,6 +103,8 @@ Determine the domain first, then open the corresponding reference file. **Do not
 | Metagenome / multi-omics / genome | `references/tools-multi.md` | `metagenome_import` / `multiomics_integrate` |
 
 Common prerequisites: `doctor` → `probe` → `import` (or `load_session`). `dataset.rds` is the only state carrier; every tool must be given the path produced by the previous step. Concurrent writes to the same `dataset.rds` are forbidden (call tools serially). When batch effects are obvious (samples separate by sequencing batch), run `batch_correct` first and use the resulting `*_conqur.rds` for downstream analyses — the artifact is a new dataset and the original file is untouched.
+
+> **Cloud computing / knowledge base are GUI-only**: `mod_cloud` (genome annotation, metabolic analysis, community metabolic simulation, community steady-state modelling; VIP + online account only) and `mod_kb` (knowledge base) are outside this skill; return `not_implemented` for such requests and never approximate them locally.
 
 ### Version check (once per session)
 

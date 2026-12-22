@@ -492,6 +492,7 @@ do_info <- function() {
 do_preprocess <- function() {
   x <- load_mt(); mt <- x$mt
   steps <- character()
+  warnings <- character()
 
   ft <- num_or(req_get("filter_thres"), NA_real_)
   if (!is.na(ft) && ft > 0) {
@@ -503,22 +504,92 @@ do_preprocess <- function() {
     mt$rarefy_samples(sample.size = rd)
     steps <- c(steps, sprintf("rarefy_samples(sample.size = %d)", as.integer(rd)))
   }
+
+  # Shared normalization / transform executor: microeco::trans_norm norm methods return a new object
+  apply_norm <- function(obj, method) {
+    # Metabolome-specific methods (2026-12-17): log1p / pareto are not in upstream trans_norm;
+    # same app-layer implementation as the GUI
+    if (method %in% c("log1p", "pareto")) {
+      o <- microeco::clone(obj)
+      m <- as.matrix(o$otu_table)
+      if (identical(method, "log1p")) {
+        m <- log1p(m)
+      } else {
+        mu <- rowMeans(m, na.rm = TRUE)
+        sdev <- apply(m, 1, stats::sd, na.rm = TRUE)
+        den <- sqrt(sdev)
+        den[!is.finite(den) | den == 0] <- NA_real_
+        m <- sweep(sweep(m, 1, mu, "-"), 1, den, "/")
+        m[!is.finite(m)] <- 0
+      }
+      o$otu_table <- as.data.frame(m, check.names = FALSE)
+      o$tidy_dataset()
+      return(o)
+    }
+    # A microtable has no cal_norm method: normalization must go through the trans_norm class, and $norm() returns a **new object**.
+    # The old implementation called mt$cal_norm() -> "attempt to apply non-function".
+    tn <- tryCatch(microeco::trans_norm$new(dataset = obj),
+                   error = function(e) fail("norm_object_failed", conditionMessage(e)))
+    tryCatch(tn$norm(method = method),
+             error = function(e) fail("bad_norm_method", sprintf("%s: %s", method, conditionMessage(e)),
+                                      "See app_config$norm_methods / trans_methods for the accepted values."))
+  }
+
   norm <- req_get("norm")
   if (!is.null(norm) && nzchar(as.character(norm))) {
     nrm <- as.character(norm)[1]
-    # A microtable has no cal_norm method: normalization must go through the trans_norm class, and $norm() returns a **new object**.
-    # The old implementation called mt$cal_norm() -> "attempt to apply non-function".
-    tn <- tryCatch(microeco::trans_norm$new(dataset = mt),
-                   error = function(e) fail("norm_object_failed", conditionMessage(e)))
-    mt <- tryCatch(tn$norm(method = nrm),
-                   error = function(e) fail("bad_norm_method", sprintf("%s: %s", nrm, conditionMessage(e)),
-                                            "See app_config$norm_methods for the accepted values."))
+    mt <- apply_norm(mt, nrm)
     steps <- c(steps, sprintf('microeco::trans_norm$new(dataset = mt)$norm(method = "%s")', nrm))
   }
-  if (!length(steps)) fail("no_steps", "none of filter_thres / rarefy_depth / norm was provided")
 
-  persist(mt, x$path)
-  emit(list(ok = TRUE, tool = "preprocess", dataset = x$path, steps = steps,
+  # Data transformation (2026-12-17): trans_methods (microbiome) / metab_trans_methods (metabolome)
+  tr <- req_get("transform") %||% req_get("trans_method")
+  if (!is.null(tr) && nzchar(as.character(tr)[1])) {
+    trm <- as.character(tr)[1]
+    mt <- apply_norm(mt, trm)
+    step_txt <- if (identical(trm, "log1p")) "log1p(as.matrix(mt$otu_table))" else if (identical(trm, "pareto")) "pareto scaling on mt$otu_table" else sprintf('microeco::trans_norm$new(dataset = mt)$norm(method = "%s")', trm)
+    steps <- c(steps, step_txt)
+  }
+
+  # Missing-value imputation (2026-12-17, common for metabolome): fill NA per feature row and write a new dataset <stem>_imputed.rds
+  out_path <- x$path
+  if (isTRUE(bool_or(req_get("impute"), FALSE))) {
+    impute_method <- as.character(req_get("impute_method") %||% "half_min")[1]
+    if (!impute_method %in% c("half_min", "min", "median", "mean", "zero")) {
+      fail("bad_param", sprintf("impute_method must be half_min / min / median / mean / zero, got '%s'", impute_method))
+    }
+    m <- as.matrix(mt$otu_table)
+    if (anyNA(m)) {
+      for (i in which(rowSums(is.na(m)) > 0L)) {
+        v <- m[i, ]
+        na_idx <- is.na(v)
+        pos <- v[!na_idx & is.finite(v) & v > 0]
+        fill <- switch(impute_method,
+          half_min = if (length(pos)) min(pos) / 2 else 0,
+          min      = if (length(pos)) min(pos) else 0,
+          median   = stats::median(v[!na_idx & is.finite(v)], na.rm = TRUE),
+          mean     = mean(v[!na_idx & is.finite(v)], na.rm = TRUE),
+          zero     = 0,
+          0)
+        if (!is.finite(fill)) fill <- 0
+        v[na_idx] <- fill
+        m[i, ] <- v
+      }
+      mt$otu_table <- as.data.frame(m, check.names = FALSE)
+      mt$tidy_dataset()
+      steps <- c(steps, sprintf('impute NAs per feature row (method = "%s")', impute_method))
+    } else {
+      warnings <- c(warnings, "impute: no missing values found in otu_table; nothing was changed")
+    }
+    out_path <- file.path(dirname(x$path),
+                          paste0(tools::file_path_sans_ext(basename(x$path)), "_imputed.rds"))
+  }
+
+  if (!length(steps)) fail("no_steps", "none of filter_thres / rarefy_depth / norm / transform / impute was provided")
+
+  persist(mt, out_path)
+  emit(list(ok = TRUE, tool = "preprocess", dataset = out_path, steps = steps,
+            warnings = if (length(warnings)) warnings else NULL,
             summary = mt_summary(mt)))
 }
 

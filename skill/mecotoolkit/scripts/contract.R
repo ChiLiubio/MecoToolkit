@@ -208,6 +208,11 @@ MEC_GUI_CONTRACT <- list(
       values = c("rarefy", "SRS", "clr", "rclr", "GMPR", "CSS", "TSS",
                  "eBay", "TMM", "DESeq2", "Wrench", "RLE"),
       src = "mod_norm.r + app_config$norm_methods"
+    ),
+    transform = list(
+      values = c("log", "AST", "total", "max", "frequency", "normalize", "range", "standardize",
+                 "pa", "chi.square", "hellinger", "log10", "log1p", "pareto"),
+      src = "mod_norm.r + app_config$trans_methods / metab_trans_methods"
     )
   ),
   # ---- batch_correct: the "Batch correction" tab of data preparation (mod_batchcorr.r) ----
@@ -253,6 +258,30 @@ MEC_GUI_CONTRACT <- list(
     method = list(
       values = c("DESeq2-Wald", "DESeq2-LRT", "edgeR-QLF", "edgeR-LRT", "limma-voom"),
       src = "mod_trans_de.r: trans_de_method_ui / methods"
+    )
+  ),
+  trans_enrich = list(
+    analysis = list(
+      values = c("ora", "gsea"),
+      src = "mod_trans_enrich.r: ora_tab / gsea_tab"
+    )
+  ),
+  trans_wgcna = list(
+    net_type = list(
+      values = c("unsigned", "signed", "signed hybrid"),
+      src = "mod_trans_wgcna.r: wgcna_net_type"
+    ),
+    cor_type = list(
+      values = c("pearson", "bicor"),
+      src = "mod_trans_wgcna.r: wgcna_cor_type"
+    ),
+    trait_cor = list(
+      values = c("pearson", "bicor"),
+      src = "mod_trans_wgcna.r: wgcna_mt_cor"
+    ),
+    filter_by = list(
+      values = c("variance", "mad", "mean"),
+      src = "mod_trans_wgcna.r: wgcna_filter_by"
     )
   ),
   metab_mva = list(

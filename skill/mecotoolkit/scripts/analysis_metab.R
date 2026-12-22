@@ -184,7 +184,10 @@ do_metab_mva <- function() {
   x <- load_metab(); mt <- x$mt
   outdir <- pick_outdir()
   method <- as.character(req_get("method") %||% "PCA")[1]
-  ncomp <- int_or(req_get("ncomp"), 2L)
+  ncomp_req <- int_or(req_get("ncomp"), 2L)
+  # ncomp is clamped to the data limit (matching the GUI, 2026-12-17): min(n_samples-1, n_features, 10)
+  n_max <- suppressWarnings(min(nrow(mt$sample_table) - 1L, nrow(mt$otu_table)))
+  ncomp <- min(max(ncomp_req, 2L), max(2L, min(10L, n_max)))
   group <- if (method %in% c("PLS-DA", "OPLS-DA")) {
     group_pick(mt, req_get("group"))
   } else {
@@ -214,11 +217,27 @@ do_metab_mva <- function() {
   tb <- tryCatch(microeco::trans_beta$new(dataset = mt, group = group, measure = measure),
                  error = function(e) fail("mva_object_failed", conditionMessage(e)))
 
+  # PCA-only parameters (matching the GUI): square-root transform / feature loading arrow scaling
+  trans_pca <- bool_or(req_get("trans"), FALSE)
+  scale_species <- bool_or(req_get("scale_species"), FALSE)
+  scale_ratio <- num_or(req_get("scale_species_ratio"), 0.8)
   ord_args <- list(method = method, ncomp = ncomp)
-  if (method %in% c("PLS-DA", "OPLS-DA")) {
+  if (identical(method, "PCA")) {
+    ord_args$trans <- trans_pca
+    ord_args$scale_species <- scale_species
+    ord_args$scale_species_ratio <- scale_ratio
+  } else if (identical(method, "PLS-DA")) {
     # orthoI / predI are ropls parameters passed through trans_beta$cal_ordination via ... (not explicit in the signature)
     ord_args$orthoI <- 0
     ord_args$predI <- ncomp
+  } else {
+    # OPLS-DA: predI = 1 and orthogonal components orthoI = ncomp - 1 (the old code wrongly used the PLS-DA values orthoI=0, predI=ncomp)
+    orthoI <- int_or(req_get("orthoI"), ncomp - 1L)
+    if (orthoI < ncomp - 1L) {
+      fail("bad_param", sprintf("orthoI must be >= ncomp - 1 (ncomp = %d, orthoI = %d)", ncomp, orthoI))
+    }
+    ord_args$orthoI <- orthoI
+    ord_args$predI <- 1L
   }
   tryCatch(do.call(tb$cal_ordination, ord_args),
            error = function(e) fail("mva_failed", conditionMessage(e)))
@@ -245,6 +264,7 @@ do_metab_mva <- function() {
 
   emit(list(ok = TRUE, tool = "metab_mva", dataset = x$path, files = written,
             method = method, group = group, measure = measure, n = nrow(sc),
+            ncomp = ncomp, ncomp_requested = ncomp_req,
             preview = head_df(sc[, intersect(c("SampleID", "Axis1", "Axis2", "Group"), colnames(sc)), drop = FALSE]),
             code = sprintf('mt$cal_betadiv(method = "%s")\ntb <- microeco::trans_beta$new(dataset = mt, group = "%s", measure = "%s")\ntb$cal_ordination(method = "%s", ncomp = %d)\n',
                            measure, group, measure, method, ncomp)))

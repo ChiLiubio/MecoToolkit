@@ -135,8 +135,11 @@ When Boruta fails, the skill returns `decision_required(reason:"feature_selectio
 | `filter_thres` | 0–1 | `filter_taxa(rel_abund = ...)` |
 | `rarefy_depth` | integer | `rarefy_samples(sample.size = ...)` |
 | `norm` | `rarefy` `SRS` `clr` `rclr` `GMPR` `CSS` `TSS` `eBay` `TMM` `DESeq2` `Wrench` `RLE` (case-insensitive) | goes through `microeco::trans_norm$new()$norm(method=)`. **A microtable has no `cal_norm()` method** — calling it directly raises `attempt to apply non-function` |
+| `transform` (alias `trans_method`) | `log` `AST` `total` `max` `frequency` `normalize` `range` `standardize` `pa` `chi.square` `hellinger` `log10` `log1p` `pareto` | data transformation (2026-12-17). Microbiome uses `trans_methods`, metabolome uses `metab_trans_methods` (including `log10` / `log1p` / `pareto`). `log1p` (`ln(x+1)`) and `pareto` (`(x-mean)/sqrt(sd)`, constant features -> 0) are implemented in the app layer; the rest go through `trans_norm` |
+| `impute` | `true` / `false`, default `false` | fills NA in `otu_table` per feature row; **writes a new dataset** `<stem>_imputed.rds` (the response's `dataset`) |
+| `impute_method` | `half_min` (default) `min` `median` `mean` `zero` | `half_min` / `min` use positive values only, falling back to 0 when none exist; with no missing values nothing changes and `warnings` is set |
 
-At least one of the three parameters is required, otherwise `no_steps`. All write back to `dataset.rds` in place, and the result of `norm` is a **new microtable** (which is adopted).
+At least one parameter is required, otherwise `no_steps`. `filter_thres` / `rarefy_depth` / `norm` / `transform` write back to `dataset.rds` in place (`norm` / `transform` return a **new microtable** which is adopted); `impute=true` writes a separate new dataset.
 
 ## split / merge
 
@@ -366,7 +369,9 @@ Choose either `files` or `dir`: `dir` automatically expands the files in the dir
 | `method` (metab_diff) | same as [`diff`](#diff) | default `wilcox` |
 | `method` (metab_mva) | `PCA` `PLS-DA` `OPLS-DA` | OPLS-DA supports only two groups |
 | `measure` (metab_mva) | `euclidean` `bray` etc. | defaults to `euclidean`; `cal_betadiv` runs automatically when missing |
-| `ncomp` | integer, default 2 | also used as `predI` for PLS/OPLS |
+| `ncomp` | integer, default 2 | clamped to `min(n_samples-1, n_features, 10)` when larger (the response reports the actual `ncomp` and `ncomp_requested`); used as `predI` for PLS-DA; OPLS-DA fixes `predI = 1` |
+| `orthoI` (metab_mva, OPLS-DA) | integer, default `ncomp - 1` | number of orthogonal components; must be ≥ `ncomp - 1` |
+| `trans` / `scale_species` / `scale_species_ratio` (metab_mva, PCA) | boolean / boolean / 0.5–1 (default 0.8) | PCA only: square-root transform / scale feature loading arrows / scaling ratio |
 | `db_type` (metab_pathway) | `kegg` `metacyc` `reactome` `custom` | case-insensitive (the skill applies `tolower()`) |
 | `db_path` | RData path | leave empty for KEGG to use the bundled snapshot; required for other types |
 | `id_type` | annotation column name | inferred by default from db_type (kegg → `KEGG_ID`) |
@@ -407,15 +412,28 @@ If neither exists, returns `no_dataset`.
 | `method` (trans_de) | `DESeq2-Wald` `DESeq2-LRT` `edgeR-QLF` `edgeR-LRT` `limma-voom` | |
 | `ref_level` / `treat_level` | group levels | may be omitted for two groups; required for > 2 groups, otherwise `decision_required(reason:"contrast_required")` |
 | `alpha` / `lfc_cutoff` | default 0.05 / **1** | volcano plot and significance criterion; GUI `trans_de_lfc_threshold` defaults to 1 |
-| `organism` (trans_enrich) | `human` `mouse` `rat` `arabidopsis` `yeast` `zebrafish` | mapped to `org.*.eg.db` |
+| `covariates` (trans_de) | array of column names, optional | fixed-effect covariates placed before the design variable (`~ cov + ... + group`); columns must exist with no NA, otherwise `bad_covariates`; interaction terms / random effects are not supported |
+| `lfc_shrink` (trans_de) | boolean, default `true` | only effective for `DESeq2-Wald` (`lfcShrink(type="normal")`); ignored for LRT |
+| `analysis` (trans_enrich) | `ora` (default) / `gsea` | `gsea` requires `de_file` (the output table of `trans_de`) |
+| `organism` (trans_enrich) | `hsa` (default) `mmu` `rno` `dre` `dme` `cel` `sce` `gga` `ssc` `bta` `ath` `osa` `zma`; legacy names `human` `mouse` `rat` `zebrafish` `yeast` `arabidopsis` accepted | the GUI's KEGG organism codes, mapped to `org.*.eg.db` |
 | `key_type` | `SYMBOL` `ENSEMBL` `ENTREZID` etc. | converted with `bitr` when not ENTREZID |
 | `ont` | `BP` `MF` `CC` `ALL` | GO branch |
 | `genes` or `de_file` | array / CSV path | with `de_file`, filter significant genes by `alpha` |
-| `kegg` / `kegg_code` | default true / `hsa` | KEGG branch |
+| `pvalue_cutoff` / `qvalue_cutoff` | default 0.05 / 0.2 | enrichment significance thresholds (same as the GUI) |
+| `simplify` | boolean, default `false` | GO ORA only and only when `ont` ≠ `ALL` (`clusterProfiler::simplify`, cutoff 0.7, Wang) |
+| `use_universe` / `universe` | boolean, default `true` / array | ORA background gene set: the full `de_file` table first, otherwise all dataset genes; an explicit `universe` may be given |
+| `rank_metric` (GSEA) | `auto` (default) `stat` `t` `signed_F` `signed_LR` `log2FoldChange` | GSEA ranking statistic; `auto` picks from the columns present in the DE table; random seed fixed at 123 |
+| `kegg` / `kegg_code` | default true / the KEGG code of `organism` | KEGG branch |
+| `net_type` (wgcna) | `unsigned` `signed` `signed hybrid`, default `signed` | network type (aligned with the GUI) |
+| `cor_type` / `trait_cor` (wgcna) | `pearson` `bicor`, default `bicor` | network correlation / module-trait correlation |
+| `filter_by` | `variance` (default) `mad` `mean` | variability metric for the top genes |
+| `min_expr` | default 10 | mean-expression floor on raw counts |
+| `ntop` (alias `top_var_genes`) | default 5000 | number of top genes kept |
+| `deep_split` | default 2 | `blockwiseModules` deepSplit |
+| `power_max` / `r2_cut` | default 20 / 0.85 | upper power scanned / signed R² target |
+| `power` | optional | explicit value overrides the automatic choice; otherwise the smallest power reaching the signed R² target (else the highest, flagged `power_compromise:true`) |
 | `min_module_size` (wgcna) | default 30 | |
 | `merge_cut_height` | default 0.25 | |
-| `top_var_genes` | default 2000 | controls TOM memory; can be reduced to 600 for demo data |
-| `power` | estimated automatically | fallback when estimation fails |
 | `max_block_size` (wgcna) | default 5000 | `blockwiseModules` block size; reduce when memory is tight |
 
 **Note**: `DESeq2::vst()` refuses to run with fewer than `nsub` genes (default 1000). The GUI's `trans_vst_matrix()` proactively uses `varianceStabilizingTransformation()` when `nrow < 1000`; the skill reuses that function and returns `vst_method` (`vst` / `VST`) in the response. There is no additional silent fallback.

@@ -23,7 +23,7 @@ The application ships with its own R runtime and a portable Julia, so it install
 
 This repository is the companion to the application. It hosts the reusable, community-facing material around MecoToolkit: the **agent skill**, **tutorials**, **reference documentation** and **worked examples**. The application source itself lives in [`microecoshiny`](https://github.com/ChiLiubio/microecoshiny).
 
-> **Status.** MecoToolkit is under active development (v0.5.0). The desktop interface is usable for day-to-day analysis; the agent skill's JSON schema may still gain fields between minor releases, so pin a commit if you build automation on top of it. The skill reports whether it matches the app version through `doctor` and every tool response, and points to an update when they differ.
+> **Status.** MecoToolkit is under active development (v0.6.0). The desktop interface is usable for day-to-day analysis; the agent skill's JSON schema may still gain fields between minor releases, so pin a commit if you build automation on top of it. The skill reports whether it matches the app version through `doctor` and every tool response, and points to an update when they differ.
 
 ---
 
@@ -32,7 +32,7 @@ This repository is the companion to the application. It hosts the reusable, comm
 - **One interface for four omics domains.** Amplicon data (16S/18S/ITS), metabolomics, transcriptomics (RNA-seq) and metagenomics, plus the joint analyses that connect them.
 - **No R installation.** The installer bundles an R runtime, a portable Julia, and the core R packages the analyses need. First launch is ready to use; optional methods may download extra packages or reference databases on first use.
 - **Local by default.** Import, computation and plotting run on your machine. A small number of features use the network: update checks, content feeds, optional reference-database downloads, the model catalogue, knowledge-base search, the optional user profile/message board, and the AI assistant you configure with your own API key.
-- **Not a black box.** Switch on *Generate code* in any module header, and every exported table or figure is written next to a companion `.R` file containing the exact call — parameters included — that produced it.
+- **Not a black box.** *Generate code* is on by default in every module header. Every exported table or figure gets a companion `<stem>_log.md` beside it, recording the method, the parameters actually used, references and the exact R code that produced it.
 - **Bilingual.** The interface switches between English and Chinese at runtime, and the installer lets you pick the language up front.
 - **Agent-ready.** The skill in [`skill/mecotoolkit/`](skill/mecotoolkit/) exposes the same R kernel to an AI agent as a headless, JSON-driven command line. No GUI needs to be open. See [its usage guide](skill/mecotoolkit/README.md).
 
@@ -145,10 +145,11 @@ The GUI is the reference implementation. A headless skill covers a documented su
 | Source tracking | Microbial source tracking with the built-in SourceTrack engine (Julia; numerically identical to FEAST 0.1.0 and tens of times faster; no FEAST R package required) |
 | Metabolome | Differential metabolites, PCA/PLS-DA/OPLS-DA, KEGG pathway mapping and enrichment |
 | Metabolome × microbiome | MetOrigin origin inference, metabolite–microbe networks, correlation heatmaps |
-| Transcriptome | Low-expression filtering, VST, PCA; DESeq2, edgeR and limma-voom; GO/KEGG over-representation and GSEA; WGCNA |
+| Transcriptome | Low-expression filtering, VST, PCA; DESeq2, edgeR and limma-voom with optional covariates; GO/KEGG over-representation (optional GO simplification and background universe) and GSEA; WGCNA (signed / bicor defaults) |
 | Metagenome | HUMAnN functional profiles and Kraken taxonomic profiles; ASV–species correlation against metagenomic data |
 | Multi-omics integration | DIABLO/sPLS with feature selection, PLS-PM path models |
 | Genome | NCBI genome search and download, GBFF annotation and KO counting, local BLAST |
+| Cloud computing (GUI, VIP) | Genome annotation (Bakta), metabolic analysis (gapseq + SMETANA), community metabolic simulation (gapseq + dFBA) and community steady-state modelling (MICOM + ctFBA); cloud service requiring a VIP account, not available in the headless skill |
 
 ---
 
@@ -156,7 +157,7 @@ The GUI is the reference implementation. A headless skill covers a documented su
 
 Most GUI tools end at a figure. MecoToolkit ends at a figure **and** the code that made it.
 
-- Turn on *Generate code* in a module header (it is off by default). Every table or figure you export is accompanied by a `.R` file with the exact call, thresholds and parameters used.
+- *Generate code* is on by default in module headers and can be switched off per module. Every table or figure you export is accompanied by a `<stem>_log.md` sidecar with the method, the exact call, thresholds, parameters, references and a runnable R code block.
 - Because the code targets `microeco` directly, it keeps working outside the app — in RStudio, in a script, or in a reproducible report.
 
 This is the main reason the project exists as an application rather than a set of scripts: the interface lowers the barrier to entry, while the generated code keeps the analysis transparent and portable.

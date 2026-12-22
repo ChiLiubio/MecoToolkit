@@ -10,7 +10,7 @@
 
 本仓库是应用的配套仓库，提供 **agent skill**、**教程**、**参考文档** 和 **示例**。应用源码在 [`microecoshiny`](https://github.com/ChiLiubio/microecoshiny)。
 
-> **状态：** MecoToolkit 仍在开发中（v0.5.0）。桌面界面可用于日常分析；skill 的 JSON schema 仍可能在小版本间增加字段，若要构建自动化，请固定 commit。skill 会通过 `doctor` 与每个工具响应报告与应用是否同版本，版本不一致时给出更新提示。
+> **状态：** MecoToolkit 仍在开发中（v0.6.0）。桌面界面可用于日常分析；skill 的 JSON schema 仍可能在小版本间增加字段，若要构建自动化，请固定 commit。skill 会通过 `doctor` 与每个工具响应报告与应用是否同版本，版本不一致时给出更新提示。
 
 ---
 
@@ -19,7 +19,7 @@
 - **一套界面覆盖四个组学方向。** 扩增子（16S/18S/ITS）、代谢组、转录组（RNA-seq）、宏基因组，以及它们之间的联合分析。
 - **无需安装 R。** 安装包自带 R、便携 Julia 和核心 R 包；首次启动即可使用。可选方法可能首次使用时下载额外包或参考数据库。
 - **默认本地运行。** 导入、计算和绘图都在本机完成。少数功能使用网络：更新检查、内容推送、可选参考数据库下载、模型目录、知识库检索、可选的用户资料/留言板，以及使用你自己的 API key 配置的 AI 助手。
-- **不是黑盒。** 在模块标题栏打开 *Generate code*，每个导出的表或图旁边都会写入一个 `.R` 文件，包含产生该结果的完整调用和参数。
+- **不是黑盒。** 模块标题栏的 *Generate code* 默认开启：每个导出的表或图旁边都会生成一个同名 `<stem>_log.md`，记录分析方法、实际参数、参考文献与产生该结果的完整 R 代码。
 - **双语界面。** 界面可在英语和中文之间切换，安装器也会让你先选语言。
 - **Agent 可用。** [`skill/mecotoolkit/`](skill/mecotoolkit/) 中的 skill 把同一套 R 内核以无界面、JSON 驱动的方式交给 AI Agent，无需打开 GUI。使用指南见 [skill/mecotoolkit/README.md](skill/mecotoolkit/README.md)。
 
@@ -104,10 +104,11 @@ GUI 是参考实现。无界面 skill 覆盖有文档的子集，逐项对比与
 | 溯源 | 微生物源追踪：内置 SourceTrack 引擎（Julia，数值等价于 FEAST 0.1.0，快数十倍；无需安装 FEAST R 包） |
 | 代谢组 | 差异代谢物、PCA/PLS-DA/OPLS-DA、KEGG 通路映射与富集 |
 | 代谢组 × 微生物组 | MetOrigin 来源推断、代谢物–微生物网络、相关热图 |
-| 转录组 | 低表达过滤、VST、PCA；DESeq2、edgeR、limma-voom；GO/KEGG ORA 和 GSEA；WGCNA |
+| 转录组 | 低表达过滤、VST、PCA；DESeq2、edgeR、limma-voom（可选协变量）；GO/KEGG ORA（可选 GO 冗余精简与背景基因集）和 GSEA；WGCNA（signed / bicor 默认） |
 | 宏基因组 | HUMAnN 功能谱、Kraken 分类谱；ASV–物种相关 |
 | 多组学整合 | DIABLO/sPLS 特征选择、PLS-PM 路径模型 |
 | 基因组 | NCBI 基因组检索与下载、GBFF 注释与 KO 计数、本地 BLAST |
+| 云端计算（GUI，VIP） | 基因组注释（Bakta）、代谢分析（gapseq + SMETANA）、群落代谢仿真（gapseq + dFBA）、群落稳态建模（MICOM + ctFBA）；云端服务，需 VIP 账号，headless skill 不提供 |
 
 ---
 
@@ -115,7 +116,7 @@ GUI 是参考实现。无界面 skill 覆盖有文档的子集，逐项对比与
 
 多数 GUI 工具止于一张图；MecoToolkit 止于一张图**加上**产生它的代码。
 
-- 在模块标题栏打开 *Generate code*（默认关闭）。每个导出的表或图旁边都会写一个 `.R` 文件，包含完整调用、阈值和参数。
+- 模块标题栏的 *Generate code* 默认开启（可按模块关闭）。每个导出的表或图旁边都会生成 `<stem>_log.md`，包含方法、完整调用、阈值、参数、参考文献与可运行的 R 代码块。
 - skill 在 `code` 字段返回同一份代码，便于人工审计、复跑和修改。`code` 是 provenance，不是让 Agent 执行的指令。
 - 代码直接面向 `microeco`，离开应用后仍可在 RStudio、脚本或可复现报告中运行。
 

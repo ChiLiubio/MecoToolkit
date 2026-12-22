@@ -13,8 +13,8 @@
 Minimum versions:
 
 - R >= 4.1.0
-- microecoshiny >= 0.4.3 (this skill was validated against 0.5.0)
-- microeco >= 2.4.4
+- microecoshiny >= 0.6.0 (this skill was validated against 0.6.0)
+- microeco >= 2.5.2
 - jsonlite (used by `mec.R` to emit JSON)
 
 ## 2. Recommended: install the MecoToolkit desktop app

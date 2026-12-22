@@ -48,9 +48,15 @@ The legacy downgrade path is allowed only when the user explicitly sets `allow_f
 | `rarefy` | `method` | `rarefy` `SRS` | `mod_rarefy.r: rarefy_method` | implemented via `rarefy_run()` |
 | `rarefy` | `measures` | same as `alpha$measures` | `mod_rarefy.r` | — |
 | `preprocess` | `norm` | `rarefy` `SRS` `clr` `rclr` `GMPR` `CSS` `TSS` `eBay` `TMM` `DESeq2` `Wrench` `RLE` | `mod_norm.r` + `app_config$norm_methods` | — |
+| `preprocess` | `transform` | `log` `AST` `total` `max` `frequency` `normalize` `range` `standardize` `pa` `chi.square` `hellinger` `log10` `log1p` `pareto` | `mod_norm.r` + `app_config$trans_methods` / `metab_trans_methods` | metabolome uses `metab_trans_methods` (incl. `log10` `log1p` `pareto`) |
 | `ml` | `method` | `rf` `svmRadial` `svmLinear` `logreg` `xgbLinear` `lasso` `enet` `gbm` `nb` `knn` `rpart` `bstTree` | `mod_ml.r: ml_train_method` | — |
 | `ml` | `tc_method` | `repeatedcv` `cv` `boot` `LOOCV` `LGOCV` `none` | `mod_ml.r: ml_tc_method` | — |
 | `trans_de` | `method` | `DESeq2-Wald` `DESeq2-LRT` `edgeR-QLF` `edgeR-LRT` `limma-voom` | `mod_trans_de.r: methods` | — |
+| `trans_enrich` | `analysis` | `ora` `gsea` | `mod_trans_enrich.r` ora_tab / gsea_tab | — |
+| `trans_wgcna` | `net_type` | `unsigned` `signed` `signed hybrid` | `mod_trans_wgcna.r: wgcna_net_type` | — |
+| `trans_wgcna` | `cor_type` | `pearson` `bicor` | `mod_trans_wgcna.r: wgcna_cor_type` | — |
+| `trans_wgcna` | `trait_cor` | `pearson` `bicor` | `mod_trans_wgcna.r: wgcna_mt_cor` | — |
+| `trans_wgcna` | `filter_by` | `variance` `mad` `mean` | `mod_trans_wgcna.r: wgcna_filter_by` | — |
 | `metab_mva` | `method` | `PCA` `PLS-DA` `OPLS-DA` | `mod_metab_mva.r: mva_method` | OPLS-DA supports only two groups |
 | `func_tax4fun2` | `database_mode` | `Ref99NR` `Ref100NR` | `mod_func.r: func_t2k_database_mode` | `min_identity` is a percentage 80–100 |
 | `func_faprotax2` | `mode` | `taxonomy` `sequence` | `mod_func.r: func_fa2_mode` | `sequence` requires `rep_fasta` |
@@ -104,7 +110,8 @@ returns `no_sourcetrack`, and `batch_correct` returns `no_conqur`; approximating
 | Environmental-factor difference tests in `env` (`env diff_*`) | `mod_env.r` diff_p_adjust_method / diff_plot_type | not implemented |
 | Module comparison in `network` (`mn_dist_diff_method` / `mn_coh_diff_method`) | `mod_network.r` | not implemented |
 | `prep_method` / `tk_test` of `multiomics_integration` | `mod_multiomics_integration.r` | not verified |
-| `net_type` / `cor_type` of `trans_wgcna` | `mod_trans_wgcna.r` | not verified |
+| `mod_cloud` Cloud Computing (genome annotation Bakta / metabolic gapseq+SMETANA / community metabolic simulation gapseq+dFBA / community steady-state MICOM+ctFBA; VIP + online account only) | `mod_cloud.r` / `fct_compute.r` / `fct_community.r` | not provided (cloud-only, not a local capability); returns `not_implemented`; never approximate locally |
+| `mod_community_intro` / `mod_metab_sim_intro` landing pages | `mod_community_intro.r` / `mod_metab_sim_intro.r` | GUI navigation pages only |
 
 When these capabilities appear in a request, return `decision_required` / `not_implemented`; do not substitute an approximation.
 

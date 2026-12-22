@@ -142,6 +142,22 @@ do_trans_de <- function() {
   alpha <- num_or(req_get("alpha"), 0.05)
   lfc <- num_or(req_get("lfc_cutoff"), 1)
 
+  # Covariates (2026-12-17): fixed effects placed before the design variable; columns must exist and have no missing values
+  covariates <- setdiff(as_chr(req_get("covariates")), group)
+  miss <- setdiff(covariates, colnames(smp))
+  if (length(miss)) {
+    fail("bad_covariates", sprintf("covariate column(s) not in sample_table: %s", paste(miss, collapse = ", ")),
+         paste0("Available columns: ", paste(colnames(smp), collapse = ", ")))
+  }
+  for (cv in covariates) {
+    if (anyNA(smp[[cv]])) {
+      fail("bad_covariates", sprintf("covariate '%s' contains missing values", cv),
+           "Drop or impute missing values in that covariate before adding it to the model.")
+    }
+  }
+  # GUI defaults to LFC shrinkage for DESeq2-Wald (lfcShrink type = "normal"); LRT does not support it
+  lfc_shrink <- bool_or(req_get("lfc_shrink"), TRUE)
+
   levels_g <- unique(as.character(smp[[group]]))
   levels_g <- levels_g[!is.na(levels_g)]
   if (length(levels_g) < 2L) fail("bad_group", sprintf("column '%s' has fewer than 2 levels", group))
@@ -165,57 +181,44 @@ do_trans_de <- function() {
   if (!ref %in% levels_g || !treat %in% levels_g) {
     fail("bad_contrast", sprintf("ref/treat must be levels of %s: %s", group, paste(levels_g, collapse = ", ")))
   }
+  if (identical(ref, treat)) fail("bad_contrast", "ref_level and treat_level must differ")
 
+  # Reuse the GUI's differential-expression functions (the same implementation in microecoshiny): covariates, LFC shrinkage and method details stay identical
   res <- NULL
-  code <- NULL
-
   if (grepl("^DESeq2", method)) {
     if (!requireNamespace("DESeq2", quietly = TRUE)) fail("no_deseq2", "DESeq2 is not installed")
-    dds <- DESeq2::DESeqDataSetFromMatrix(
-      countData = cnt, colData = smp,
-      design = stats::as.formula(paste0("~", group)))
     test_type <- if (grepl("LRT", method)) "LRT" else "Wald"
-    dds <- if (identical(test_type, "LRT")) {
-      DESeq2::DESeq(dds, test = "LRT", reduced = ~1)
-    } else {
-      DESeq2::DESeq(dds)
-    }
-    r <- DESeq2::results(dds, contrast = c(group, treat, ref), alpha = alpha)
-    res <- as.data.frame(r)
-    res$gene_id <- rownames(res)
-    code <- sprintf('dds <- DESeq2::DESeqDataSetFromMatrix(cnt, smp, design = ~ %s)\ndds <- DESeq2::DESeq(dds)\nres <- DESeq2::results(dds, contrast = c("%s", "%s", "%s"))\n',
-                    group, group, treat, ref)
+    res <- microecoshiny:::trans_run_deseq2(
+      count_mat = cnt, sample_df = smp, design_var = group, ref_level = ref, treat_level = treat,
+      test = test_type, alpha = alpha, lfc_cutoff = lfc,
+      lfc_shrink = if (identical(test_type, "Wald")) lfc_shrink else FALSE,
+      covariates = covariates)
   } else if (grepl("^edgeR", method)) {
     if (!requireNamespace("edgeR", quietly = TRUE)) fail("no_edger", "edgeR is not installed")
-    r <- microecoshiny:::trans_run_edger(
-      count_mat = cnt, sample_df = smp, design_var = group,
-      ref_level = ref, treat_level = treat,
+    res <- microecoshiny:::trans_run_edger(
+      count_mat = cnt, sample_df = smp, design_var = group, ref_level = ref, treat_level = treat,
       test = if (grepl("LRT", method)) "LRT" else "QLF",
-      robust = TRUE, alpha = alpha, lfc_cutoff = lfc)
-    res <- r
-    code <- sprintf('res <- trans_run_edger(count_mat = cnt, sample_df = smp, design_var = "%s", ref_level = "%s", treat_level = "%s", test = "%s")\n',
-                    group, ref, treat, if (grepl("LRT", method)) "LRT" else "QLF")
+      alpha = alpha, lfc_cutoff = lfc, covariates = covariates)
   } else if (grepl("^limma", method)) {
     if (!requireNamespace("limma", quietly = TRUE)) fail("no_limma", "limma is not installed")
-    r <- microecoshiny:::trans_run_limma(
-      count_mat = cnt, sample_df = smp, design_var = group,
-      ref_level = ref, treat_level = treat,
-      trend = TRUE, robust = TRUE, alpha = alpha, lfc_cutoff = lfc)
-    res <- r
-    code <- sprintf('res <- trans_run_limma(count_mat = cnt, sample_df = smp, design_var = "%s", ref_level = "%s", treat_level = "%s")\n',
-                    group, ref, treat)
+    res <- microecoshiny:::trans_run_limma(
+      count_mat = cnt, sample_df = smp, design_var = group, ref_level = ref, treat_level = treat,
+      alpha = alpha, lfc_cutoff = lfc, covariates = covariates)
   } else {
     fail("bad_method", sprintf("unknown DE method: %s", method),
          "Use DESeq2-Wald / DESeq2-LRT / edgeR-QLF / edgeR-LRT / limma-voom")
   }
 
-  # trans_run_edger() / trans_run_limma() return list(table=, summary=, code=),
-  # a direct as.data.frame flattens into table.xxx / summary.xxx columns and duplicates code into every row
+  # trans_run_*() returns list(table=, summary=, code=, used=); a direct as.data.frame would flatten it into
+  # table.xxx / summary.xxx columns and copy code into every row
   de_summary <- NULL
+  code <- NULL
   if (is.list(res) && !is.data.frame(res) && !is.null(res$table)) {
     de_summary <- res$summary
-    if (!is.null(res$code) && length(res$code) && nzchar(as.character(res$code)[1])) {
-      code <- as.character(res$code)[1]
+    code <- res$code
+    if (!is.null(res$used)) {
+      ref <- res$used$ref %||% ref
+      treat <- res$used$treat %||% treat
     }
     res <- as.data.frame(res$table)
   }
@@ -255,6 +258,8 @@ do_trans_de <- function() {
 
   emit(list(ok = TRUE, tool = "trans_de", dataset = x$path, file = csv, files = written,
             method = method, group = group, ref = ref, treat = treat,
+            covariates = if (length(covariates)) covariates else NULL,
+            lfc_shrink = if (identical(method, "DESeq2-Wald")) lfc_shrink else NULL,
             n_tested = nrow(res), n_significant = n_sig,
             summary = de_summary,
             preview = head_df(res[, intersect(c("gene_id", "log2FoldChange", "logFC", "padj", "PValue", "FDR"), colnames(res)), drop = FALSE]),
@@ -263,89 +268,216 @@ do_trans_de <- function() {
 
 # ---- trans_enrich ----------------------------------------------------------
 
+# Organism codes follow the GUI's KEGG codes (hsa/mmu/...); legacy names such as human/mouse/... are accepted too
+trans_org_code <- function(x) {
+  alias <- c(human = "hsa", mouse = "mmu", rat = "rno", zebrafish = "dre",
+             yeast = "sce", arabidopsis = "ath")
+  x <- as.character(x %||% "hsa")[1]
+  if (x %in% names(alias)) unname(alias[[x]]) else x
+}
+
+# Build the GSEA ranked vector from a DE result table: adapts to the statistic columns actually present (same logic as the GUI)
+trans_rank_vector <- function(tbl, metric = "auto") {
+  if (!"gene_id" %in% colnames(tbl)) return(NULL)
+  num <- function(col) if (col %in% colnames(tbl)) suppressWarnings(as.numeric(tbl[[col]])) else NULL
+  lfc <- num("log2FoldChange"); if (is.null(lfc)) lfc <- num("logFC")
+  if (is.null(lfc)) lfc <- rep(NA_real_, nrow(tbl))
+  sgn <- sign(lfc); sgn[is.na(sgn)] <- 0
+  avail <- character()
+  if ("stat" %in% colnames(tbl)) avail <- c(avail, "stat")
+  if ("t" %in% colnames(tbl)) avail <- c(avail, "t")
+  if ("F" %in% colnames(tbl) && !is.null(num("log2FoldChange"))) avail <- c(avail, "signed_F")
+  if ("LR" %in% colnames(tbl) && !is.null(num("log2FoldChange"))) avail <- c(avail, "signed_LR")
+  if ("log2FoldChange" %in% colnames(tbl) || "logFC" %in% colnames(tbl)) avail <- c(avail, "log2FoldChange")
+  if (!length(avail)) return(NULL)
+  if (is.null(metric) || !nzchar(metric) || identical(metric, "auto")) metric <- avail[1]
+  if (!metric %in% avail) return(NULL)
+  v <- switch(metric,
+    stat = num("stat"),
+    t = num("t"),
+    signed_F = { f <- num("F"); if (is.null(f)) NULL else sgn * sqrt(pmax(f, 0)) },
+    signed_LR = { lr <- num("LR"); if (is.null(lr)) NULL else sgn * sqrt(pmax(lr, 0)) },
+    log2FoldChange = lfc)
+  if (is.null(v)) return(NULL)
+  names(v) <- as.character(tbl$gene_id)
+  v <- v[!is.na(v) & is.finite(v) & nzchar(names(v))]
+  if (!length(v)) return(NULL)
+  list(ranked = sort(v, decreasing = TRUE), metric = metric)
+}
+
 do_trans_enrich <- function() {
   x <- load_trans(); mt <- x$mt
   outdir <- pick_outdir()
-  organism <- as.character(req_get("organism") %||% "human")
-  key_type <- as.character(req_get("key_type") %||% "SYMBOL")
-  ont <- as.character(req_get("ont") %||% "BP")
-  padj_method <- as.character(req_get("p_adjust") %||% "BH")
+  organism <- trans_org_code(req_get("organism") %||% "hsa")
+  if (is.null(microecoshiny:::trans_org_map(organism))) {
+    fail("bad_organism", sprintf("unsupported organism: %s", organism),
+         "Use a KEGG organism code such as hsa / mmu / rno / dre / dme / cel / sce / gga / ssc / bta / ath / osa / zma.")
+  }
+  key_type <- as.character(req_get("key_type") %||% "SYMBOL")[1]
+  ont <- toupper(as.character(req_get("ont") %||% "BP")[1])
+  padj_method <- as.character(req_get("p_adjust") %||% "BH")[1]
+  p_cut <- num_or(req_get("pvalue_cutoff"), 0.05)
+  q_cut <- num_or(req_get("qvalue_cutoff"), 0.2)
+  analysis_type <- tolower(as.character(req_get("analysis") %||% "ora")[1])
+  if (!analysis_type %in% c("ora", "gsea")) {
+    fail("bad_param", sprintf("analysis must be ora or gsea, got '%s'", analysis_type))
+  }
+  simplify_go <- bool_or(req_get("simplify"), FALSE)
+  use_universe <- bool_or(req_get("use_universe"), TRUE)
 
+  # Input: an explicit genes vector wins; otherwise read de_file (filter significant genes by alpha while keeping the full table for background / ranking)
   genes <- as_chr(req_get("genes"))
+  de_tbl <- NULL
+  csv_in <- req_get("de_file")
+  if (!is.null(csv_in) && file.exists(as.character(csv_in)[1])) {
+    de_tbl <- utils::read.csv(as.character(csv_in)[1], stringsAsFactors = FALSE, fileEncoding = "UTF-8")
+    if (!"gene_id" %in% colnames(de_tbl)) {
+      gcol <- intersect(c("symbol", "Gene", "gene"), colnames(de_tbl))[1]
+      if (!is.na(gcol)) de_tbl$gene_id <- as.character(de_tbl[[gcol]])
+    }
+  }
   if (!length(genes)) {
-    csv_in <- req_get("de_file")
-    if (is.null(csv_in) || !file.exists(as.character(csv_in)[1])) {
+    if (is.null(de_tbl) || !"gene_id" %in% colnames(de_tbl)) {
       fail("no_genes", "req.genes is empty and req.de_file is not readable",
            "Pass a gene vector, or run trans_de first and pass its CSV.")
     }
-    d <- utils::read.csv(as.character(csv_in)[1], stringsAsFactors = FALSE, fileEncoding = "UTF-8")
-    gcol <- intersect(c("gene_id", "symbol", "Gene", "gene"), colnames(d))[1]
-    pcol <- grep("^padj$|^PValue$|^FDR$", colnames(d), value = TRUE, ignore.case = TRUE)[1]
-    if (is.na(gcol)) fail("no_gene_column", "cannot find a gene id column in de_file")
-    keep <- rep(TRUE, nrow(d))
+    keep <- rep(TRUE, nrow(de_tbl))
+    pcol <- grep("^padj$|^PValue$|^FDR$", colnames(de_tbl), value = TRUE, ignore.case = TRUE)[1]
     if (!is.na(pcol)) {
-      pv <- suppressWarnings(as.numeric(d[[pcol]]))
+      pv <- suppressWarnings(as.numeric(de_tbl[[pcol]]))
       keep <- !is.na(pv) & pv < num_or(req_get("alpha"), 0.05)
     }
-    genes <- unique(as.character(d[[gcol]][keep]))
+    genes <- unique(as.character(de_tbl$gene_id[keep]))
   }
-  if (!length(genes)) fail("no_genes", "the significant gene list is empty")
+  if (!length(genes) && identical(analysis_type, "ora")) fail("no_genes", "the significant gene list is empty")
 
   if (!requireNamespace("clusterProfiler", quietly = TRUE)) {
     fail("no_clusterprofiler", "clusterProfiler is not installed")
   }
-  org_map <- c(human = "org.Hs.eg.db", mouse = "org.Mm.eg.db", rat = "org.Rn.eg.db",
-               arabidopsis = "org.At.tair.db", yeast = "org.Sc.sgd.db", zebrafish = "org.Dr.eg.db")
-  org_pkg <- org_map[[organism]] %||% NA_character_
-  if (is.na(org_pkg)) {
-    fail("bad_organism", sprintf("unsupported organism: %s", organism),
-         paste0("Supported: ", paste(names(org_map), collapse = ", ")))
+  orgdb_pkg <- microecoshiny:::trans_org_map(organism)$orgdb
+  if (!requireNamespace(orgdb_pkg, quietly = TRUE)) {
+    fail("no_orgdb", sprintf("%s is not installed", orgdb_pkg),
+         "Install the organism annotation package, or choose an organism whose OrgDb package is installed.")
   }
-  if (!requireNamespace(org_pkg, quietly = TRUE)) {
-    fail("no_orgdb", sprintf("%s is not installed", org_pkg),
-         "Install the annotation package, or use key_type with a custom TERM2GENE table.")
+  orgdb <- get(orgdb_pkg, envir = asNamespace(orgdb_pkg))
+
+  # Background gene set (ORA universe): the full de_file (= genes actually tested) first, otherwise all dataset genes
+  universe <- as_chr(req_get("universe"))
+  if (!length(universe) && isTRUE(use_universe)) {
+    universe <- if (!is.null(de_tbl) && "gene_id" %in% colnames(de_tbl)) {
+      unique(as.character(de_tbl$gene_id))
+    } else {
+      tryCatch(unique(rownames(mt$tax_table)), error = function(e) character())
+    }
   }
-  orgdb <- get(org_pkg, envir = asNamespace(org_pkg))
 
-  written <- character()
-  out <- list(ok = TRUE, tool = "trans_enrich", dataset = x$path, organism = organism,
-              key_type = key_type, n_input = length(genes), warnings = NULL)
-
+  # ID conversion (ENTREZID passes through)
   if (toupper(key_type) != "ENTREZID") {
     eg <- tryCatch(clusterProfiler::bitr(genes, fromType = key_type, toType = "ENTREZID", OrgDb = orgdb),
-                   error = function(e) {
-                     out$warnings <- warn_push(out$warnings, paste0("bitr_failed: ", conditionMessage(e))); NULL
-                   })
-    if (is.null(eg) || !nrow(eg)) fail("bitr_failed", "ID conversion returned nothing")
+                   error = function(e) NULL)
+    if (is.null(eg) || !nrow(eg)) fail("bitr_failed", "ID conversion returned nothing",
+                                       sprintf("Check key_type (%s) and the organism annotation %s.", key_type, orgdb_pkg))
     entrez <- unique(eg$ENTREZID)
+    if (length(universe)) {
+      eg_u <- tryCatch(clusterProfiler::bitr(universe, fromType = key_type, toType = "ENTREZID", OrgDb = orgdb),
+                       error = function(e) NULL)
+      universe <- if (!is.null(eg_u) && nrow(eg_u)) unique(eg_u$ENTREZID) else NULL
+    }
   } else {
     entrez <- genes
   }
-  out$n_mapped <- length(entrez)
 
-  if (tolower(ont) %in% c("bp", "mf", "cc", "all")) {
-    ego <- tryCatch(clusterProfiler::enrichGO(gene = entrez, OrgDb = orgdb, keyType = "ENTREZID",
-                                              ont = toupper(ont), pAdjustMethod = padj_method,
-                                              readable = TRUE),
-                    error = function(e) {
-                      out$warnings <- warn_push(out$warnings, paste0("go_failed: ", conditionMessage(e))); NULL
-                    })
-    if (!is.null(ego)) {
-      d <- as.data.frame(ego)
-      if (nrow(d)) written <- c(written, save_csv(d, file.path(outdir, sprintf("trans_enrich_GO_%s.csv", toupper(ont)))))
-      out$n_go <- nrow(d)
+  written <- character()
+  out <- list(ok = TRUE, tool = "trans_enrich", dataset = x$path, organism = organism,
+              key_type = key_type, analysis = analysis_type,
+              n_input = if (identical(analysis_type, "ora")) length(entrez) else length(genes),
+              n_universe = if (length(universe)) length(universe) else NULL,
+              warnings = NULL)
+
+  if (identical(analysis_type, "gsea")) {
+    # GSEA: needs the result table written by trans_de (statistics for all genes); random seed 123 is fixed as in the GUI
+    if (is.null(de_tbl) || !"gene_id" %in% colnames(de_tbl)) {
+      fail("no_de_file", "GSEA needs req.de_file (the CSV written by trans_de) for the ranked statistic list.",
+           "Run trans_de first and pass its CSV as de_file.")
     }
-  }
-  if (bool_or(req_get("kegg"), TRUE)) {
-    ek <- tryCatch(clusterProfiler::enrichKEGG(gene = entrez, organism = as.character(req_get("kegg_code") %||% "hsa"),
-                                               pAdjustMethod = padj_method),
-                   error = function(e) {
-                     out$warnings <- warn_push(out$warnings, paste0("kegg_failed: ", conditionMessage(e))); NULL
-                   })
-    if (!is.null(ek)) {
-      d <- as.data.frame(ek)
-      if (nrow(d)) written <- c(written, save_csv(d, file.path(outdir, "trans_enrich_KEGG.csv")))
-      out$n_kegg <- nrow(d)
+    rk <- trans_rank_vector(de_tbl, as.character(req_get("rank_metric") %||% "auto")[1])
+    if (is.null(rk)) {
+      fail("gsea_rank_failed", "cannot build a ranked vector from de_file",
+           "de_file needs a gene_id column plus a statistic column (stat / t / F / LR / log2FoldChange).")
+    }
+    out$rank_metric <- rk$metric
+    ranked <- rk$ranked
+    if (toupper(key_type) != "ENTREZID") {
+      eg_r <- tryCatch(clusterProfiler::bitr(names(ranked), fromType = key_type, toType = "ENTREZID", OrgDb = orgdb),
+                       error = function(e) NULL)
+      if (!is.null(eg_r) && nrow(eg_r)) {
+        vv <- ranked[match(eg_r[[key_type]], names(ranked))]
+        agg <- tapply(vv, eg_r$ENTREZID, function(v) v[which.max(abs(v))])
+        ranked <- sort(as.numeric(agg), decreasing = TRUE)
+        names(ranked) <- names(agg)
+      }
+    }
+    if (tolower(ont) %in% c("bp", "mf", "cc", "all")) {
+      gse <- tryCatch(microecoshiny:::trans_gsea_go(ranked, organism = organism, ont = ont,
+                                                    pvalue_cutoff = p_cut, p_adjust_method = padj_method,
+                                                    seed = 123L, lang = "en"),
+                      error = function(e) {
+                        out$warnings <- warn_push(out$warnings, paste0("gsea_go_failed: ", conditionMessage(e))); NULL
+                      })
+      if (!is.null(gse)) {
+        d <- as.data.frame(gse)
+        if (nrow(d)) written <- c(written, save_csv(d, file.path(outdir, sprintf("trans_enrich_GSEA_GO_%s.csv", ont))))
+        out$n_go <- nrow(d)
+      }
+    }
+    if (bool_or(req_get("kegg"), TRUE)) {
+      gse_k <- tryCatch(microecoshiny:::trans_gsea_kegg(ranked, organism = organism, pvalue_cutoff = p_cut,
+                                                        p_adjust_method = padj_method, seed = 123L, lang = "en"),
+                        error = function(e) {
+                          out$warnings <- warn_push(out$warnings, paste0("gsea_kegg_failed: ", conditionMessage(e))); NULL
+                        })
+      if (!is.null(gse_k)) {
+        d <- as.data.frame(gse_k)
+        if (nrow(d)) written <- c(written, save_csv(d, file.path(outdir, "trans_enrich_GSEA_KEGG.csv")))
+        out$n_kegg <- nrow(d)
+      }
+    }
+  } else {
+    if (tolower(ont) %in% c("bp", "mf", "cc", "all")) {
+      ego <- tryCatch(clusterProfiler::enrichGO(gene = entrez, universe = universe, OrgDb = orgdb,
+                                                keyType = "ENTREZID", ont = ont,
+                                                pAdjustMethod = padj_method, pvalueCutoff = p_cut,
+                                                qvalueCutoff = q_cut, readable = TRUE),
+                      error = function(e) {
+                        out$warnings <- warn_push(out$warnings, paste0("go_failed: ", conditionMessage(e))); NULL
+                      })
+      if (!is.null(ego)) {
+        # GO redundancy reduction (clusterProfiler::simplify; only for GO and not ALL, as in the GUI)
+        if (isTRUE(simplify_go) && !identical(ont, "ALL")) {
+          simp <- tryCatch(clusterProfiler::simplify(ego, cutoff = 0.7, by = "p.adjust", measure = "Wang"),
+                           error = function(e) {
+                             out$warnings <- warn_push(out$warnings, paste0("simplify_failed: ", conditionMessage(e))); NULL
+                           })
+          if (!is.null(simp)) ego <- simp
+        }
+        d <- as.data.frame(ego)
+        if (nrow(d)) written <- c(written, save_csv(d, file.path(outdir, sprintf("trans_enrich_GO_%s.csv", ont))))
+        out$n_go <- nrow(d)
+      }
+    }
+    if (bool_or(req_get("kegg"), TRUE)) {
+      ek <- tryCatch(clusterProfiler::enrichKEGG(gene = entrez, universe = universe,
+                                                 organism = as.character(req_get("kegg_code") %||% organism),
+                                                 pAdjustMethod = padj_method, pvalueCutoff = p_cut,
+                                                 qvalueCutoff = q_cut),
+                     error = function(e) {
+                       out$warnings <- warn_push(out$warnings, paste0("kegg_failed: ", conditionMessage(e))); NULL
+                     })
+      if (!is.null(ek)) {
+        d <- as.data.frame(ek)
+        if (nrow(d)) written <- c(written, save_csv(d, file.path(outdir, "trans_enrich_KEGG.csv")))
+        out$n_kegg <- nrow(d)
+      }
     }
   }
 
@@ -373,11 +505,37 @@ do_trans_wgcna <- function() {
   min_module <- int_or(req_get("min_module_size"), 30L)
   merge_cut <- num_or(req_get("merge_cut_height"), 0.25)
   max_block <- int_or(req_get("max_block_size"), 5000L)
+  deep_split <- int_or(req_get("deep_split"), 2L)
 
-  # Highly variable genes, to control TOM memory usage
-  vars <- apply(cnt, 1, stats::var)
-  top_n <- min(int_or(req_get("top_var_genes"), 2000L), length(vars))
-  keep <- names(sort(vars, decreasing = TRUE))[seq_len(top_n)]
+  # Defaults aligned with the GUI (2026-12-16/17): signed network, bicor correlation, top N = 5000, min_expr = 10
+  net_type <- as.character(req_get("net_type") %||% "signed")[1]
+  cor_type <- as.character(req_get("cor_type") %||% "bicor")[1]
+  filter_by <- as.character(req_get("filter_by") %||% "variance")[1]
+  min_expr <- num_or(req_get("min_expr"), 10)
+  ntop <- int_or(req_get("ntop") %||% req_get("top_var_genes"), 5000L)
+  power_max <- int_or(req_get("power_max"), 20L)
+  r2_cut <- num_or(req_get("r2_cut"), 0.85)
+  trait_cor <- as.character(req_get("trait_cor") %||% "bicor")[1]
+
+  if (!net_type %in% c("unsigned", "signed", "signed hybrid")) {
+    fail("bad_param", sprintf("net_type must be unsigned / signed / signed hybrid, got '%s'", net_type))
+  }
+  if (!cor_type %in% c("pearson", "bicor")) fail("bad_param", sprintf("cor_type must be pearson or bicor, got '%s'", cor_type))
+  if (!filter_by %in% c("variance", "mad", "mean")) fail("bad_param", sprintf("filter_by must be variance / mad / mean, got '%s'", filter_by))
+  if (!trait_cor %in% c("pearson", "bicor")) fail("bad_param", sprintf("trait_cor must be pearson or bicor, got '%s'", trait_cor))
+
+  # Low-expression filter (mean-expression floor on raw counts): same as the GUI's VST preparation
+  keep_expr <- rowMeans(cnt) >= min_expr
+  if (any(keep_expr)) cnt <- cnt[keep_expr, , drop = FALSE]
+  if (nrow(cnt) < 10) fail("filter_too_strict", "too few genes left after the mean-expression filter; lower min_expr")
+
+  # Highly variable genes to control TOM memory (filter_by: variance / mad / mean)
+  metric <- switch(filter_by,
+                   variance = apply(cnt, 1, stats::var),
+                   mad = apply(cnt, 1, stats::mad),
+                   mean = rowMeans(cnt))
+  top_n <- min(ntop, length(metric))
+  keep <- order(metric, decreasing = TRUE)[seq_len(top_n)]
   cnt <- cnt[keep, , drop = FALSE]
 
   if (!requireNamespace("DESeq2", quietly = TRUE)) fail("no_deseq2", "DESeq2 is required for VST")
@@ -385,41 +543,56 @@ do_trans_wgcna <- function() {
   dat_expr <- t(expr)  # WGCNA requires samples × genes
 
   WGCNA::disableWGCNAThreads()
-  powers <- c(1:10, seq(12, 20, 2))
-  sft <- tryCatch(WGCNA::pickSoftThreshold(dat_expr, powerVector = powers, verbose = 0),
+  cor_fun <- if (identical(cor_type, "bicor")) WGCNA::bicor else stats::cor
+  cor_arg <- if (identical(cor_type, "bicor")) "WGCNA::bicor" else "stats::cor"
+  powers <- if (power_max <= 10) seq_len(power_max) else c(1:10, seq(12, power_max, by = 2))
+  powers <- unique(powers)
+  sft <- tryCatch(WGCNA::pickSoftThreshold(dat_expr, powerVector = powers, networkType = net_type,
+                                           corFnc = cor_fun, verbose = 0),
                   error = function(e) fail("soft_threshold_failed", conditionMessage(e)))
-  power <- sft$powerEstimate
-  if (is.na(power)) power <- num_or(req_get("power"), 6)
+  # Power selection matching the GUI: use the signed R² (-sign(slope) * SFT.R.sq) to pick the smallest power reaching r2_cut;
+  # when none reaches it, take the highest signed R² as a compromise
+  fit <- tryCatch(as.data.frame(sft$fitIndices), error = function(e) NULL)
+  if (is.null(fit) || !nrow(fit)) fail("soft_threshold_failed", "pickSoftThreshold returned no fit indices")
+  signed_r2 <- -sign(fit$slope) * fit$SFT.R.sq
+  ok_power <- which(signed_r2 >= r2_cut)
+  power <- if (length(ok_power)) fit$Power[min(ok_power)] else fit$Power[which.max(signed_r2)]
+  compromise <- !length(ok_power)
+  # An explicitly supplied power overrides the automatic choice
+  if (!is.null(req_get("power"))) power <- int_or(req_get("power"), power)
 
   net <- tryCatch(
-    WGCNA::blockwiseModules(dat_expr, power = power,
+    WGCNA::blockwiseModules(dat_expr, power = power, networkType = net_type, corType = cor_type,
                             minModuleSize = min_module, mergeCutHeight = merge_cut,
-                            maxBlockSize = max_block, numericLabels = TRUE,
-                            pamRespectsDendro = FALSE, verbose = 0),
+                            deepSplit = deep_split, maxBlockSize = max_block,
+                            numericLabels = TRUE, pamRespectsDendro = FALSE,
+                            saveTOMs = FALSE, verbose = 0),
     error = function(e) fail("wgcna_failed", conditionMessage(e)))
 
   written <- character()
-  colors <- net$colors
-  mods <- data.frame(gene_id = colnames(dat_expr), module = colors, stringsAsFactors = FALSE)
+  colors <- WGCNA::labels2colors(net$colors)
+  names(colors) <- colnames(dat_expr)
+  mods <- data.frame(gene_id = names(colors), module = colors, stringsAsFactors = FALSE)
   written <- c(written, save_csv(mods, file.path(outdir, "trans_wgcna_modules.csv")))
 
-  # Module-trait correlation: structure varies with the number of modules; failure does not affect module table output
+  # Module-trait correlation: reuse the GUI's wgcna_module_trait() (drops grey, same bicor/pearson and p-value definitions)
   me <- net$MEs
   trait_vec <- as.character(smp[[group]][match(rownames(dat_expr), rownames(smp))])
   trait_num <- as.numeric(factor(trait_vec))
-  if (is.null(me) || !ncol(me) || stats::sd(trait_num, na.rm = TRUE) == 0) {
-    mod_trait <- NULL
-  } else {
-    mod_trait <- tryCatch({
-      r <- suppressWarnings(stats::cor(me, trait_num, use = "pairwise.complete.obs"))
-      data.frame(module = rownames(r),
-                 cor = as.numeric(r[, 1]),
-                 p = vapply(seq_len(nrow(me)), function(i) {
-                   if (stats::sd(me[[i]], na.rm = TRUE) == 0) return(NA_real_)
-                   tryCatch(stats::cor.test(me[[i]], trait_num)$p.value, error = function(e) NA_real_)
-                 }, numeric(1)),
-                 stringsAsFactors = FALSE)
-    }, error = function(e) NULL)
+  mod_trait <- NULL
+  if (!is.null(me) && ncol(me) && stats::sd(trait_num, na.rm = TRUE) != 0) {
+    traits_df <- data.frame(trait_num = trait_num, row.names = rownames(dat_expr))
+    mt_res <- tryCatch(
+      microecoshiny:::wgcna_module_trait(dat_expr = dat_expr, colors = colors,
+                                         traits_df = traits_df, cor_method = trait_cor,
+                                         lang = "en", MEs = me),
+      error = function(e) NULL)
+    if (!is.null(mt_res)) {
+      cm <- mt_res$cor_mat
+      pm <- mt_res$p_mat
+      mod_trait <- data.frame(module = rownames(cm), cor = as.numeric(cm[, 1]),
+                              p = as.numeric(pm[, 1]), stringsAsFactors = FALSE)
+    }
   }
   if (!is.null(mod_trait) && nrow(mod_trait)) {
     written <- c(written, save_csv(mod_trait, file.path(outdir, "trans_wgcna_module_trait.csv")))
@@ -438,10 +611,13 @@ do_trans_wgcna <- function() {
   }
 
   emit(list(ok = TRUE, tool = "trans_wgcna", dataset = x$path, files = written,
-            n_genes = ncol(dat_expr), power = power,
+            n_genes = ncol(dat_expr), power = power, power_compromise = compromise,
+            net_type = net_type, cor_type = cor_type, trait_cor = trait_cor,
             n_modules = length(unique(colors)),
+            n_modules_no_grey = length(setdiff(unique(colors), "grey")),
             modules = as.data.frame(table(module = colors), stringsAsFactors = FALSE),
             module_trait = if (!is.null(mod_trait)) head_df(mod_trait) else NULL,
-            code = sprintf('sft <- WGCNA::pickSoftThreshold(dat_expr, powerVector = c(1:10, seq(12, 20, 2)))\nnet <- WGCNA::blockwiseModules(dat_expr, power = %s, minModuleSize = %d, mergeCutHeight = %s)\n',
-                           power, min_module, merge_cut)))
+            code = sprintf('sft <- WGCNA::pickSoftThreshold(dat_expr, powerVector = c(%s), networkType = "%s", corFnc = %s)\nnet <- WGCNA::blockwiseModules(dat_expr, power = %s, networkType = "%s", corType = "%s", minModuleSize = %d, mergeCutHeight = %s, deepSplit = %d, maxBlockSize = %d)\n',
+                           paste(powers, collapse = ", "), net_type, cor_arg, power, net_type,
+                           cor_type, min_module, merge_cut, deep_split, max_block)))
 }
