@@ -137,12 +137,12 @@ The GUI is the reference implementation. A headless skill covers a documented su
 | Composition | Stacked bars, heatmaps, pie and donut charts, box and line plots with facets; abundance tables at every rank; core microbiome; Venn diagrams |
 | Differential abundance | 20+ methods, including LEfSe, DESeq2, edgeR, ANCOM-BC2, ALDEx2, and Wilcoxon/Kruskal–Wallis, with volcano plots and per-method result tables |
 | Environmental drivers | Correlation heatmaps, RDA and CCA with permutation tests, Mantel tests, variance partitioning, autocorrelation |
-| Networks | Co-occurrence networks with FlashWeave, SpiecEasi, SparCC, Spearman, Pearson and beemStatic; node and edge tables; modules and topological roles |
-| Community assembly | NTI, NRI, betaNTI, betaMPD, NST and C-score; Julia-accelerated null models; C-score uses the built-in Julia bitset kernel (no R fallback) while the other metrics keep an explicit R fallback |
-| Functional prediction | FAPROTAX (built-in database), FAPROTAX2 reference-tree inference (Julia), fungal trait databases, Tax4Fun2 (with aFRI/rFRI), functional redundancy, species–function matrices |
+| Networks | Co-occurrence networks with FlashWeave, SpiecEasi, SparCC, Spearman, Pearson and beemStatic; node and edge tables; modules and topological roles; multi-network comparison |
+| Community assembly | NTI, NRI, betaNTI, betaMPD, NST and C-score |
+| Functional prediction | FAPROTAX (built-in database), FAPROTAX2 reference-tree inference, fungal trait databases, Tax4Fun2 (with aFRI/rFRI), functional redundancy, species–function matrices |
 | Phylogeny and niche | Fan and rectangular tree layouts; niche breadth and overlap |
 | Machine learning | Random forest, SVM, KNN and other `caret` classifiers with feature selection, cross-validation and ROC curves |
-| Source tracking | Microbial source tracking with the built-in SourceTrack engine (Julia; numerically identical to FEAST 0.1.0 and tens of times faster; no FEAST R package required) |
+| Source tracking | Microbial source tracking with the built-in SourceTrack engine |
 | Metabolome | Differential metabolites, PCA/PLS-DA/OPLS-DA, KEGG pathway mapping and enrichment |
 | Metabolome × microbiome | MetOrigin origin inference, metabolite–microbe networks, correlation heatmaps |
 | Transcriptome | Low-expression filtering, VST, PCA; DESeq2, edgeR and limma-voom with optional covariates; GO/KEGG over-representation (optional GO simplification and background universe) and GSEA; WGCNA (signed / bicor defaults) |

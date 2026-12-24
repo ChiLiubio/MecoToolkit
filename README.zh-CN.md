@@ -96,12 +96,12 @@ GUI 是参考实现。无界面 skill 覆盖有文档的子集，逐项对比与
 | 群落组成 | 堆叠柱、热图、饼图/环形图、箱线图和折线图（支持分面）；各分类层级丰度表；核心微生物；Venn 图 |
 | 差异丰度 | 20+ 方法，包括 LEfSe、DESeq2、edgeR、ANCOM-BC2、ALDEx2、Wilcoxon/Kruskal–Wallis；火山图和逐方法结果表 |
 | 环境因子 | 相关热图、RDA/CCA 与置换检验、Mantel 检验、方差分解、自相关 |
-| 网络 | FlashWeave、SpiecEasi、SparCC、Spearman、Pearson、beemStatic；节点/边表；模块和拓扑角色 |
-| 群落构建 | NTI、NRI、betaNTI、betaMPD、NST、C-score；Julia 加速零模型；C-score 使用内置 Julia 位图内核（无 R 回退），其余指标保留显式 R 回退 |
-| 功能预测 | FAPROTAX（内置库）、FAPROTAX2 参考树推断（Julia）、真菌性状库、Tax4Fun2（含 aFRI/rFRI）、功能冗余、物种–功能矩阵 |
+| 网络 | FlashWeave、SpiecEasi、SparCC、Spearman、Pearson、beemStatic；节点/边表；模块和拓扑角色；多网络比较 |
+| 群落构建 | NTI、NRI、betaNTI、betaMPD、NST、C-score |
+| 功能预测 | FAPROTAX（内置库）、FAPROTAX2 参考树推断、真菌性状库、Tax4Fun2（含 aFRI/rFRI）、功能冗余、物种–功能矩阵 |
 | 系统发育与生态位 | 扇形/矩形树图；生态位宽度和重叠 |
 | 机器学习 | 随机森林、SVM、KNN 及其他 `caret` 分类器；特征选择、交叉验证、ROC |
-| 溯源 | 微生物源追踪：内置 SourceTrack 引擎（Julia，数值等价于 FEAST 0.1.0，快数十倍；无需安装 FEAST R 包） |
+| 溯源 | 微生物源追踪：内置 SourceTrack 引擎 |
 | 代谢组 | 差异代谢物、PCA/PLS-DA/OPLS-DA、KEGG 通路映射与富集 |
 | 代谢组 × 微生物组 | MetOrigin 来源推断、代谢物–微生物网络、相关热图 |
 | 转录组 | 低表达过滤、VST、PCA；DESeq2、edgeR、limma-voom（可选协变量）；GO/KEGG ORA（可选 GO 冗余精简与背景基因集）和 GSEA；WGCNA（signed / bicor 默认） |
