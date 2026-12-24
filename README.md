@@ -19,17 +19,17 @@
 
 **MecoToolkit** is a desktop application for microbiome multi-omics analysis. It is the graphical front end of the [`microeco`](https://github.com/ChiLiubio/microeco) ecosystem: the same data structures and methods, plus a menu-driven interface and reproducible R code — without asking you to write R.
 
-The application ships with its own R runtime and a portable Julia, so it installs like any other desktop program. Point it at a feature table, a metabolome matrix or an RNA-seq count table, and you can go from import and batch correction to publication-ready figures through a menu-driven interface — or hand the same analysis to an AI agent through the skill in this repository.
+The application ships with its own R runtime, so it installs like any other desktop program. Point it at a feature table, a metabolome matrix or an RNA-seq count table, and you can go from import and batch correction to publication-ready figures through a menu-driven interface — or hand the same analysis to an AI agent through the skill in this repository.
 
-This repository is the companion to the application. It hosts the reusable, community-facing material around MecoToolkit: the **agent skill**, **tutorials**, **reference documentation** and **worked examples**. The application source itself lives in [`microecoshiny`](https://github.com/ChiLiubio/microecoshiny).
+This repository is the companion to the application. It hosts the reusable, community-facing material around MecoToolkit: the **agent skill**, **tutorials**, **reference documentation** and **worked examples**.
 
-> **Status.** MecoToolkit is under active development (v0.6.0). The desktop interface is usable for day-to-day analysis; the agent skill's JSON schema may still gain fields between minor releases, so pin a commit if you build automation on top of it. The skill reports whether it matches the app version through `doctor` and every tool response, and points to an update when they differ.
+> **Status.** The desktop interface is usable for day-to-day analysis; the agent skill's JSON schema may still gain fields between minor releases, so pin a commit if you build automation on top of it. The skill reports whether it matches the app version through `doctor` and every tool response, and points to an update when they differ.
 
 ---
 
 ## What MecoToolkit does
 
-- **One interface for four omics domains.** Amplicon data (16S/18S/ITS), metabolomics, transcriptomics (RNA-seq) and metagenomics, plus the joint analyses that connect them.
+- **One interface for multiple omics domains.** Amplicon data (16S/18S/ITS), metabolomics, transcriptomics (RNA-seq), metagenomics, genomics, plus the joint analyses that connect them.
 - **No R installation.** The installer bundles an R runtime, a portable Julia, and the core R packages the analyses need. First launch is ready to use; optional methods may download extra packages or reference databases on first use.
 - **Local by default.** Import, computation and plotting run on your machine. A small number of features use the network: update checks, content feeds, optional reference-database downloads, the model catalogue, knowledge-base search, the optional user profile/message board, and the AI assistant you configure with your own API key.
 - **Not a black box.** *Generate code* is on by default in every module header. Every exported table or figure gets a companion `<stem>_log.md` beside it, recording the method, the parameters actually used, references and the exact R code that produced it.
@@ -68,27 +68,15 @@ If you already work in R, MecoToolkit is a way to explore the same methods inter
 
 ```text
 MecoToolkit/
-├── README.md
-├── README.zh-CN.md
-├── LICENSE
-├── CITATION.cff
-├── CONTRIBUTING.md
-├── SECURITY.md
 ├── skill/
 │   └── mecotoolkit/     # Agent skill: SKILL.md, README.md, scripts/mec.py, references
-├── tutorials/           # Planned: end-to-end walkthroughs
-├── docs/                # Planned: reference material and troubleshooting
-├── examples/            # Planned: small datasets with expected outputs
-└── assets/              # Planned: figures and screenshots
+└── tutorials/           # End-to-end walkthroughs
 ```
 
-| Path | Contents | Status |
-|---|---|---|
-| `skill/mecotoolkit/` | The agent skill: `SKILL.md`, usage guide (`README.md`), `scripts/mec.py`, `scripts/mec.R`, and references | Ready |
-| `tutorials/` | Step-by-step analyses with screenshots, expected outputs and the generated R code | Planned |
-| `docs/` | Data-format notes, parameter semantics, method selection guidance, FAQ | Planned |
-| `examples/` | Compact datasets for testing an installation and following the tutorials | Planned |
-| `assets/` | Figures used across the documentation | Planned |
+| Path | Contents |
+|---|---|
+| `skill/mecotoolkit/` | The agent skill: `SKILL.md`, usage guide (`README.md`), `scripts/mec.py`, `scripts/mec.R`, and references |
+| `tutorials/` | Step-by-step analyses with screenshots, expected outputs and the generated R code |
 
 The repository is being populated in stages. Contributions of tutorials and examples are welcome — see [CONTRIBUTING.md](CONTRIBUTING.md).
 
@@ -109,7 +97,7 @@ The headless skill lives in [`skill/mecotoolkit/`](skill/mecotoolkit/). It expos
 
 See [skill/mecotoolkit/README.md](skill/mecotoolkit/README.md) for prerequisites, installation, `MECOTOOLKIT_HOME` / `MECOTOOLKIT_RSCRIPT` setup, the `doctor`/`probe` checks, the JSON contract, state files, error codes and troubleshooting.
 
-If you use WorkBuddy (for users in mainland China), you can also search for `mecotoolkit` in its Skills section and install it directly.
+If you use WorkBuddy, you can also search for `mecotoolkit` in its Skills section and install it directly.
 
 The skill is a documented subset of the GUI; unsupported methods return `decision_required(not_implemented)` rather than approximating the result.
 
@@ -131,11 +119,11 @@ The GUI is the reference implementation. A headless skill covers a documented su
 
 | Area | What you can do |
 |---|---|
-| Data preparation | Import QIIME2, BIOM-exported TSV, TSV/CSV and RDS/RData; filter, rarefy and normalise; batch correction with ConQuR conditional quantile regression (Julia kernel, writes a new dataset); aggregate samples or taxa; split by group; export tables and overview figures; reload a saved GUI session |
+| Data preparation | Import QIIME2, BIOM-exported TSV, TSV/CSV and RDS/RData; filter, rarefy and normalise; batch correction; aggregate samples or taxa; split by group; export tables and overview figures; reload a saved GUI session |
 | Alpha diversity | Observed, Chao1, ACE, Shannon, Simpson, Pielou, InvSimpson, Fisher and Coverage (9 metrics), plus PD, with group-wise tests and rarefaction curves |
 | Beta diversity | Bray–Curtis, Jaccard, weighted and unweighted UniFrac, Aitchison; PCoA and NMDS; PERMANOVA, ANOSIM and betadisper |
 | Composition | Stacked bars, heatmaps, pie and donut charts, box and line plots with facets; abundance tables at every rank; core microbiome; Venn diagrams |
-| Differential abundance | 20+ methods, including LEfSe, DESeq2, edgeR, ANCOM-BC2, ALDEx2, and Wilcoxon/Kruskal–Wallis, with volcano plots and per-method result tables |
+| Differential abundance | 20+ methods, including LEfSe, DESeq2, metagenomeSeq, ANCOM-BC2, ALDEx2, and Wilcoxon/Kruskal–Wallis, with volcano plots and per-method result tables |
 | Environmental drivers | Correlation heatmaps, RDA and CCA with permutation tests, Mantel tests, variance partitioning, autocorrelation |
 | Networks | Co-occurrence networks with FlashWeave, SpiecEasi, SparCC, Spearman, Pearson and beemStatic; node and edge tables; modules and topological roles; multi-network comparison |
 | Community assembly | NTI, NRI, betaNTI, betaMPD, NST and C-score |
@@ -149,7 +137,7 @@ The GUI is the reference implementation. A headless skill covers a documented su
 | Metagenome | HUMAnN functional profiles and Kraken taxonomic profiles; ASV–species correlation against metagenomic data |
 | Multi-omics integration | DIABLO/sPLS with feature selection, PLS-PM path models |
 | Genome | NCBI genome search and download, GBFF annotation and KO counting, local BLAST |
-| Cloud computing (GUI, VIP) | Genome annotation (Bakta), metabolic analysis (gapseq + SMETANA), community metabolic simulation (gapseq + dFBA) and community steady-state modelling (MICOM + ctFBA); cloud service requiring a VIP account, not available in the headless skill |
+| Cloud computing (GUI, VIP) | Genome annotation (Bakta), metabolic analysis (gapseq + SMETANA), community metabolic simulation (dFBA) and community steady-state modelling (ctFBA); cloud service requiring a VIP account, not available in the headless skill |
 
 ---
 
@@ -158,6 +146,7 @@ The GUI is the reference implementation. A headless skill covers a documented su
 Most GUI tools end at a figure. MecoToolkit ends at a figure **and** the code that made it.
 
 - *Generate code* is on by default in module headers and can be switched off per module. Every table or figure you export is accompanied by a `<stem>_log.md` sidecar with the method, the exact call, thresholds, parameters, references and a runnable R code block.
+- The skill returns the same code in its `code` field for manual auditing, re-running and editing. `code` is provenance, not an instruction for the agent to execute.
 - Because the code targets `microeco` directly, it keeps working outside the app — in RStudio, in a script, or in a reproducible report.
 
 This is the main reason the project exists as an application rather than a set of scripts: the interface lowers the barrier to entry, while the generated code keeps the analysis transparent and portable.
@@ -261,6 +250,7 @@ Contributions are welcome, especially tutorials, example datasets and correction
 - Keep examples small enough to live in the repository, and include the expected output so a reader can tell whether their run succeeded.
 - For skill changes, see [skill/mecotoolkit/README.md](skill/mecotoolkit/README.md) and [CONTRIBUTING.md](CONTRIBUTING.md).
 - Screenshots should show the English interface unless the tutorial is specifically about the Chinese interface.
+- Report security issues as described in [SECURITY.md](SECURITY.md).
 
 ---
 

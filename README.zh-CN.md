@@ -6,17 +6,17 @@
 
 **MecoToolkit** 是面向微生物组多组学分析的桌面应用，也是 [`microeco`](https://github.com/ChiLiubio/microeco) 生态的图形前端：相同的数据结构与统计方法，加上菜单式界面和可复现的 R 代码，无需自己写 R。
 
-应用自带 R 运行时与便携 Julia，安装方式与普通桌面软件一致。把丰度表、代谢组矩阵或 RNA-seq count 表交给它，就可以从导入、批次校正一路走到可发表的图；也可以把同一套分析交给 AI Agent，通过本仓库的 skill 以无界面方式运行。
+应用自带 R 运行时，安装方式与普通桌面软件一致。把丰度表、代谢组矩阵或 RNA-seq count 表交给它，就可以从导入、批次校正一路走到可发表的图；也可以把同一套分析交给 AI Agent，通过本仓库的 skill 以无界面方式运行。
 
-本仓库是应用的配套仓库，提供 **agent skill**、**教程**、**参考文档** 和 **示例**。应用源码在 [`microecoshiny`](https://github.com/ChiLiubio/microecoshiny)。
+本仓库是应用的配套仓库，提供 **agent skill**、**教程**、**参考文档** 和 **示例**。
 
-> **状态：** MecoToolkit 仍在开发中（v0.6.0）。桌面界面可用于日常分析；skill 的 JSON schema 仍可能在小版本间增加字段，若要构建自动化，请固定 commit。skill 会通过 `doctor` 与每个工具响应报告与应用是否同版本，版本不一致时给出更新提示。
+> **状态：** 桌面界面可用于日常分析；skill 的 JSON schema 仍可能在小版本间增加字段，若要构建自动化，请固定 commit。skill 会通过 `doctor` 与每个工具响应报告与应用是否同版本，版本不一致时给出更新提示。
 
 ---
 
 ## 主要功能
 
-- **一套界面覆盖四个组学方向。** 扩增子（16S/18S/ITS）、代谢组、转录组（RNA-seq）、宏基因组，以及它们之间的联合分析。
+- **一套界面覆盖多个组学方向。** 扩增子（16S/18S/ITS）、代谢组、转录组（RNA-seq）、宏基因组、基因组，以及它们之间的联合分析。
 - **无需安装 R。** 安装包自带 R、便携 Julia 和核心 R 包；首次启动即可使用。可选方法可能首次使用时下载额外包或参考数据库。
 - **默认本地运行。** 导入、计算和绘图都在本机完成。少数功能使用网络：更新检查、内容推送、可选参考数据库下载、模型目录、知识库检索、可选的用户资料/留言板，以及使用你自己的 API key 配置的 AI 助手。
 - **不是黑盒。** 模块标题栏的 *Generate code* 默认开启：每个导出的表或图旁边都会生成一个同名 `<stem>_log.md`，记录分析方法、实际参数、参考文献与产生该结果的完整 R 代码。
@@ -29,27 +29,16 @@
 
 ```text
 MecoToolkit/
-├── README.md
-├── README.zh-CN.md
-├── LICENSE
-├── CITATION.cff
-├── CONTRIBUTING.md
-├── SECURITY.md
 ├── skill/
 │   └── mecotoolkit/     # Agent skill：SKILL.md、README.md、scripts/mec.py、references
-├── tutorials/           # 计划中：端到端教程
-├── docs/                # 计划中：参考文档与排障
-├── examples/            # 计划中：小型示例数据与预期输出
-└── assets/              # 计划中：文档图片与截图
+└── tutorials/           # 端到端教程
 ```
 
 | 路径 | 内容 | 状态 |
 |---|---|---|
-| `skill/mecotoolkit/` | Agent skill：`SKILL.md`、使用指南（`README.md`）、`scripts/mec.py`、`scripts/mec.R`、参考文档 | 已就绪 |
-| `tutorials/` | 带截图、预期输出和生成 R 代码的分步教程 | 计划中 |
-| `docs/` | 数据格式、参数语义、方法选择、FAQ | 计划中 |
-| `examples/` | 用于验证安装和跟做教程的小型数据集 | 计划中 |
-| `assets/` | 文档使用的图片 | 计划中 |
+| `skill/mecotoolkit/` | Agent skill：`SKILL.md`、使用指南（`README.md`）、`scripts/mec.py`、`scripts/mec.R`、参考文档 |
+| `tutorials/` | 带截图、预期输出和生成 R 代码的分步教程 |
+
 
 仓库会分阶段补充内容。欢迎贡献教程和示例，详见 [CONTRIBUTING.md](CONTRIBUTING.md)。
 
@@ -68,7 +57,7 @@ MecoToolkit/
 
 无界面 skill 位于 [`skill/mecotoolkit/`](skill/mecotoolkit/)，把同一套分析内核以 JSON 驱动的方式交给 AI Agent。使用指南（英文）见 [skill/mecotoolkit/README.md](skill/mecotoolkit/README.md)，包含 Python 前置条件、安装、`MECOTOOLKIT_HOME` / `MECOTOOLKIT_RSCRIPT`、`doctor`/`probe`、JSON 契约、状态文件、错误码和排障。
 
-如果你使用 WorkBuddy（中国大陆用户），也可以在技能部分搜索 `mecotoolkit` 直接安装使用。
+如果你使用 WorkBuddy，也可以在技能部分搜索 `mecotoolkit` 直接安装使用。
 
 skill 是 GUI 的子集；未实现的方法返回 `decision_required(not_implemented)`，不会近似替代。
 
@@ -90,11 +79,11 @@ GUI 是参考实现。无界面 skill 覆盖有文档的子集，逐项对比与
 
 | 领域 | 可以做什么 |
 |---|---|
-| 数据准备 | 导入 QIIME2、BIOM 导出的 TSV、TSV/CSV、RDS/RData；过滤、稀疏化、归一化；批次校正（ConQuR 条件分位数回归，Julia 内核，输出新数据集）；按样本或分类聚合；按组拆分；导出表和概览图；读取已保存的 GUI 会话 |
+| 数据准备 | 导入 QIIME2、BIOM 导出的 TSV、TSV/CSV、RDS/RData；过滤、稀疏化、归一化；批次校正；按样本或分类聚合；按组拆分；导出表和概览图；读取已保存的 GUI 会话 |
 | Alpha 多样性 | Observed、Chao1、ACE、Shannon、Simpson、Pielou、InvSimpson、Fisher、Coverage（9 项）加 PD；组间检验和稀释曲线 |
 | Beta 多样性 | Bray–Curtis、Jaccard、加权/非加权 UniFrac、Aitchison；PCoA 和 NMDS；PERMANOVA、ANOSIM、betadisper |
 | 群落组成 | 堆叠柱、热图、饼图/环形图、箱线图和折线图（支持分面）；各分类层级丰度表；核心微生物；Venn 图 |
-| 差异丰度 | 20+ 方法，包括 LEfSe、DESeq2、edgeR、ANCOM-BC2、ALDEx2、Wilcoxon/Kruskal–Wallis；火山图和逐方法结果表 |
+| 差异丰度 | 20+ 方法，包括 LEfSe、DESeq2、metagenomeSeq、ANCOM-BC2、ALDEx2、Wilcoxon/Kruskal–Wallis；火山图和逐方法结果表 |
 | 环境因子 | 相关热图、RDA/CCA 与置换检验、Mantel 检验、方差分解、自相关 |
 | 网络 | FlashWeave、SpiecEasi、SparCC、Spearman、Pearson、beemStatic；节点/边表；模块和拓扑角色；多网络比较 |
 | 群落构建 | NTI、NRI、betaNTI、betaMPD、NST、C-score |
@@ -108,7 +97,7 @@ GUI 是参考实现。无界面 skill 覆盖有文档的子集，逐项对比与
 | 宏基因组 | HUMAnN 功能谱、Kraken 分类谱；ASV–物种相关 |
 | 多组学整合 | DIABLO/sPLS 特征选择、PLS-PM 路径模型 |
 | 基因组 | NCBI 基因组检索与下载、GBFF 注释与 KO 计数、本地 BLAST |
-| 云端计算（GUI，VIP） | 基因组注释（Bakta）、代谢分析（gapseq + SMETANA）、群落代谢仿真（gapseq + dFBA）、群落稳态建模（MICOM + ctFBA）；云端服务，需 VIP 账号，headless skill 不提供 |
+| 云端计算（GUI，VIP） | 基因组注释（Bakta）、代谢分析（gapseq + SMETANA）、群落代谢仿真（dFBA）、群落稳态建模（ctFBA）；云端服务，需 VIP 账号，headless skill 不提供 |
 
 ---
 
