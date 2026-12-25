@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MecoToolkit Tutorials</title>
+<meta name="description" content="Hands-on MecoToolkit tutorials for microbiome, metabolome, transcriptome and multi-omics analysis — screenshots, real results and reproducible R code.">
+<meta property="og:title" content="MecoToolkit Tutorials">
+<meta property="og:description" content="Hands-on MecoToolkit tutorials for microbiome, metabolome, transcriptome and multi-omics analysis.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://chiliubio.github.io/MecoToolkit/tutorials/">
+<style>
+:root{
+  --navy:#141a38;
+  --amber:#ffb347;
+  --green:#2f9e77;
+  --beige:#f7f4ee;
+  --line:#eadfce;
+  --muted:#6b6257;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;
+  background:var(--beige);
+  color:#333;
+  line-height:1.6;
+  -webkit-font-smoothing:antialiased;
+}
+a{color:inherit}
+.wrap{max-width:980px;margin:0 auto;padding:0 18px}
+header.top{background:#fff;border-bottom:1px solid var(--line);position:sticky;top:0;z-index:10}
+.top-inner{display:flex;align-items:center;justify-content:space-between;height:56px}
+.brand{font-weight:800;color:var(--navy);text-decoration:none;letter-spacing:.2px;font-size:17px}
+.brand span{color:var(--green);font-weight:700;margin-left:6px}
+.top-nav a{margin-left:18px;color:#5a5348;text-decoration:none;font-size:14px}
+.top-nav a:hover{color:var(--navy);text-decoration:underline}
+.hero{background:var(--navy);color:#fff;border-radius:10px;padding:30px 28px 26px;margin:22px 0 18px}
+.kicker{color:var(--amber);font-size:12.5px;letter-spacing:.09em;text-transform:uppercase;margin:0 0 8px;font-weight:600}
+.hero h1{margin:0 0 8px;font-size:30px;line-height:1.25;letter-spacing:.2px}
+.lede{margin:0;color:#c9cfe6;font-size:15px;max-width:660px}
+.toolbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:16px 0 4px}
+#q{
+  flex:1 1 240px;min-width:200px;padding:10px 14px;border:1px solid var(--line);
+  border-radius:8px;font-size:14px;background:#fff;outline:none;color:#333;
+}
+#q:focus{border-color:var(--green);box-shadow:0 0 0 3px rgba(47,158,119,.15)}
+.cats{display:flex;gap:8px;flex-wrap:wrap}
+.chip{
+  border:1px solid var(--line);background:#fff;color:#5a5348;font-size:13px;
+  padding:7px 12px;border-radius:999px;cursor:pointer;font-family:inherit;
+  transition:background .15s,border-color .15s,color .15s;
+}
+.chip:hover{border-color:var(--green);color:var(--navy)}
+.chip[aria-pressed="true"]{background:var(--navy);border-color:var(--navy);color:#fff}
+.count{color:var(--muted);font-size:13px;margin:10px 0 14px}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.card{
+  display:flex;flex-direction:column;background:#fff;border:1px solid #eee6d8;
+  border-radius:10px;padding:18px 20px 14px;text-decoration:none;color:inherit;
+  transition:transform .15s ease,box-shadow .15s ease,border-color .15s ease;
+}
+.card:hover{transform:translateY(-2px);box-shadow:0 8px 22px rgba(20,26,56,.08);border-color:var(--amber)}
+.card .meta{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px}
+.card .no{font-size:12px;color:#b0894a;font-weight:700;letter-spacing:.05em}
+.card .cat{font-size:12px;color:var(--green);background:#e8f5ef;padding:2px 8px;border-radius:4px;white-space:nowrap}
+.card h2{margin:0 0 8px;font-size:17px;line-height:1.45;color:var(--navy)}
+.card p{margin:0 0 12px;font-size:14px;color:#666;flex:1}
+.card .go{font-size:13px;color:var(--green);font-weight:600}
+.empty{color:var(--muted);text-align:center;padding:40px 0;margin:0}
+.more{
+  margin:26px 0 0;padding:16px 18px;background:#fff;border:1px solid var(--line);
+  border-radius:10px;color:#555;font-size:14px;
+}
+.more a{color:var(--green);text-decoration:none;font-weight:600}
+.more a:hover{text-decoration:underline}
+footer.foot{border-top:1px solid var(--line);margin-top:30px;padding:18px 0 30px;color:var(--muted);font-size:12.5px;text-align:center;line-height:1.9}
+footer.foot a{color:var(--green);text-decoration:none}
+footer.foot a:hover{text-decoration:underline}
+@media(max-width:680px){
+  .grid{grid-template-columns:1fr}
+  .hero h1{font-size:24px}
+  .hero{padding:22px 18px}
+  .top-nav a{margin-left:12px}
+}
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div class="wrap top-inner">
+    <a class="brand" href="../">MecoToolkit<span>Tutorials</span></a>
+    <nav class="top-nav" aria-label="Site links">
+      <a href="https://mecotoolkit.com" target="_blank" rel="noopener">mecotoolkit.com</a>
+      <a href="https://github.com/ChiLiubio/MecoToolkit/tree/main/skill/mecotoolkit" target="_blank" rel="noopener">Agent skill</a>
+      <a href="https://github.com/ChiLiubio/MecoToolkit" target="_blank" rel="noopener">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+  <section class="hero">
+    <p class="kicker">Tutorials &amp; field notes</p>
+    <h1>MecoToolkit Tutorials</h1>
+    <p class="lede">Hands-on walkthroughs for microbiome, metabolome, transcriptome and multi-omics analysis in MecoToolkit — with screenshots, real results and reproducible R code.</p>
+  </section>
+
+  <div class="toolbar">
+    <input id="q" type="search" placeholder="Search tutorials…" aria-label="Search tutorials" autocomplete="off">
+    <div id="cats" class="cats" role="group" aria-label="Filter by topic"></div>
+  </div>
+
+  <p id="count" class="count" role="status"></p>
+  <section id="grid" class="grid" aria-live="polite"></section>
+  <p id="empty" class="empty" hidden>No tutorials match your search.</p>
+
+  <div class="more">
+    Looking for the application or the headless agent skill?
+    <a href="https://mecotoolkit.com" target="_blank" rel="noopener">Download MecoToolkit</a> ·
+    <a href="https://github.com/ChiLiubio/MecoToolkit/tree/main/skill/mecotoolkit" target="_blank" rel="noopener">Agent skill guide</a>
+  </div>
+
+  <footer class="foot">
+    MecoToolkit tutorials are licensed under
+    <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a> ·
+    <a href="https://mecotoolkit.com" target="_blank" rel="noopener">mecotoolkit.com</a> ·
+    <a href="https://github.com/ChiLiubio/MecoToolkit" target="_blank" rel="noopener">GitHub</a>
+  </footer>
+</main>
+
+<script>
+(function () {
+  var TUTORIALS = [
+    {
+      no: "001",
+      file: "001_FAPROTAX2_tutorial_en.html",
+      title: "From Zero to FAPROTAX2: A Complete Functional Prediction Workflow in MecoToolkit (with Screenshots)",
+      summary: "From an ASV table to predicted ecological functions — the full FAPROTAX2 workflow, with screenshots.",
+      cat: "Functional & metagenomics"
+    },
+    {
+      no: "002",
+      file: "002_network_methods_en.html",
+      title: "Six Network Methods, Explained: A hands-on Co-occurrence Network Workflow in MecoToolkit",
+      summary: "FlashWeave, SpiecEasi, SparCC, Spearman, Pearson and beemStatic on one page — what each method asks, and how to read its edges.",
+      cat: "Networks & simulation"
+    },
+    {
+      no: "003",
+      file: "003_MultiFactor_tutorial_en.html",
+      title: "One Formula, Four Tests: Getting Started with the Multi-Factor Analysis Skill in MecoToolkit",
+      summary: "Biodiversity, community structure, environmental factors and differential taxa — one formula, four tests.",
+      cat: "Differential & statistics"
+    },
+    {
+      no: "004",
+      file: "004_DifferentialAnalysis_tutorial_en.html",
+      title: "Differential Analysis Is More Than Picking a Method: A Hands-on Guide in MecoToolkit",
+      summary: "Eight design combinations, and why the method list should follow the design rather than the other way round.",
+      cat: "Differential & statistics"
+    },
+    {
+      no: "005",
+      file: "005_GLMMbeta_tutorial_en.html",
+      title: "glmm_beta in Practice: Beta Mixed Models for Relative Abundance and Repeated Measures",
+      summary: "Three compartments of one plant are not independent samples — where Group, Compartment and Plant_ID belong in a beta mixed model.",
+      cat: "Differential & statistics"
+    },
+    {
+      no: "006",
+      file: "006_MetaboliteOrigin_tutorial_en.html",
+      title: "Who Produces This Metabolite? A Complete Metabolite Origin Inference Workflow in MecoToolkit",
+      summary: "Correlation is not origin — a complete MetOrigin workflow for inferring which microbes produce a metabolite.",
+      cat: "Metabolomics & origin"
+    },
+    {
+      no: "009",
+      file: "009_DiffCompare_tutorial_en.html",
+      title: "ASV Method Comparison: Don't Let One Method Decide the Conclusion",
+      summary: "Same ASVs, same samples: metagenomeSeq found 77, ALDEx2_kw 5, ancombc2 13 and linda 46 — why methods disagree, and what to do.",
+      cat: "Differential & statistics"
+    },
+    {
+      no: "010",
+      file: "010_BatchCorrection_tutorial_en.html",
+      title: "Microbiome Batch Correction: Is a 69% Drop in R² Enough?",
+      summary: "A 69% drop in batch R² is not the finish line — how to tell whether the biology survived batch correction.",
+      cat: "Preprocessing"
+    },
+    {
+      no: "011",
+      file: "011_HUMAnN_tutorial_en.html",
+      title: "HUMAnN Functional Profiles: From RPK Tables to Pathway Differences",
+      summary: "HUMAnN gives a pathway × sample RPK table, not an ASV table — three things to settle before standard analysis.",
+      cat: "Functional & metagenomics"
+    },
+    {
+      no: "012",
+      file: "012_Bracken_tutorial_en.html",
+      title: "Bracken Species Abundance: From MPA Import to LEfSe Differences",
+      summary: "From MPA import to species abundance and LEfSe differences — how the three Bracken files pair up.",
+      cat: "Functional & metagenomics"
+    },
+    {
+      no: "014",
+      file: "014_SourceTracking_tutorial_en.html",
+      title: "How to Run FEAST Source Tracking: Three-Column Mapping and Unknown",
+      summary: "FEAST tells you what proportion comes from whom — how to map Env, SourceSink and id, and how to treat unknown sources.",
+      cat: "Metabolomics & origin"
+    },
+    {
+      no: "015",
+      file: "015_SampleSummaryTable_tutorial_en.html",
+      title: "How to Use the Sample Summary Table: Alpha Metrics and PCoA Axes in One Table",
+      summary: "Metadata, alpha metrics and PCoA coordinates aligned into one wide table by sample — plus a note on empty values and runtime.",
+      cat: "Tables & plots"
+    },
+    {
+      no: "016",
+      file: "016_TaxaSummaryTable_tutorial_en.html",
+      title: "Run Five Analyses at Once and Combine Taxa into One Table",
+      summary: "Core membership, between-group differences, model importance and environmental response — five analyses, one taxon-level table.",
+      cat: "Tables & plots"
+    },
+    {
+      no: "017",
+      file: "017_PhyloTree_tutorial_en.html",
+      title: "Phylogenetic Tree Plot: Making a Readable Tree",
+      summary: "You cannot draw all 33,072 tips — top N, grouping column, layout and colouring are what make a tree readable.",
+      cat: "Tables & plots"
+    },
+    {
+      no: "018",
+      file: "018_CommunitySimulation_tutorial_en.html",
+      title: "From Genomes to Dynamic Communities: What Community Metabolic Simulation Actually Computes",
+      summary: "16S tells you who is there; community metabolic simulation (dFBA) tells you what they compete for and who survives.",
+      cat: "Networks & simulation"
+    },
+    {
+      no: "019",
+      file: "019_SteadyState_tutorial_en.html",
+      title: "Predict Before You Culture: How Steady-State Simulation Predicts Short-Chain Fatty Acids",
+      summary: "A single 16S table plus dietary conditions predicts acetate, propionate and butyrate production with community steady-state modelling.",
+      cat: "Networks & simulation"
+    }
+  ];
+
+  var CATS = ["All", "Functional & metagenomics", "Networks & simulation", "Differential & statistics", "Metabolomics & origin", "Preprocessing", "Tables & plots"];
+  var activeCat = "All";
+  var query = "";
+
+  var grid = document.getElementById("grid");
+  var catsEl = document.getElementById("cats");
+  var countEl = document.getElementById("count");
+  var emptyEl = document.getElementById("empty");
+  var qEl = document.getElementById("q");
+
+  function renderChips() {
+    catsEl.textContent = "";
+    CATS.forEach(function (c) {
+      var b = document.createElement("button");
+      b.type = "button";
+      b.className = "chip";
+      b.textContent = c;
+      b.setAttribute("aria-pressed", c === activeCat ? "true" : "false");
+      b.addEventListener("click", function () {
+        activeCat = c;
+        renderChips();
+        renderGrid();
+      });
+      catsEl.appendChild(b);
+    });
+  }
+
+  function matches(t) {
+    if (activeCat !== "All" && t.cat !== activeCat) return false;
+    if (!query) return true;
+    var hay = (t.no + " " + t.title + " " + t.summary + " " + t.cat).toLowerCase();
+    return hay.indexOf(query) !== -1;
+  }
+
+  function renderGrid() {
+    var shown = TUTORIALS.filter(matches);
+    grid.textContent = "";
+    countEl.textContent = shown.length + " of " + TUTORIALS.length + " tutorials";
+    emptyEl.hidden = shown.length !== 0;
+
+    shown.forEach(function (t) {
+      var a = document.createElement("a");
+      a.className = "card";
+      a.href = t.file;
+
+      var meta = document.createElement("div");
+      meta.className = "meta";
+      var no = document.createElement("span");
+      no.className = "no";
+      no.textContent = t.no;
+      var cat = document.createElement("span");
+      cat.className = "cat";
+      cat.textContent = t.cat;
+      meta.appendChild(no);
+      meta.appendChild(cat);
+
+      var h = document.createElement("h2");
+      h.textContent = t.title;
+
+      var p = document.createElement("p");
+      p.textContent = t.summary;
+
+      var go = document.createElement("span");
+      go.className = "go";
+      go.textContent = "Read tutorial →";
+
+      a.appendChild(meta);
+      a.appendChild(h);
+      a.appendChild(p);
+      a.appendChild(go);
+      grid.appendChild(a);
+    });
+  }
+
+  qEl.addEventListener("input", function () {
+    query = qEl.value.trim().toLowerCase();
+    renderGrid();
+  });
+
+  renderChips();
+  renderGrid();
+})();
+</script>
+</body>
+</html>

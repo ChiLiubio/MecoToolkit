@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MecoToolkit — Interactive microbiome multi-omics analysis</title>
+<meta name="description" content="MecoToolkit is a desktop application for microbiome multi-omics analysis, built on the microeco ecosystem. Browse tutorials, install the agent skill and download the app.">
+<meta property="og:title" content="MecoToolkit">
+<meta property="og:description" content="Interactive microbiome multi-omics analysis — desktop GUI for the microeco ecosystem, with an agent-ready skill.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://chiliubio.github.io/MecoToolkit/">
+<style>
+:root{
+  --navy:#141a38;
+  --amber:#ffb347;
+  --green:#2f9e77;
+  --beige:#f7f4ee;
+  --line:#eadfce;
+  --muted:#6b6257;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;
+  background:var(--beige);
+  color:#333;
+  line-height:1.65;
+  -webkit-font-smoothing:antialiased;
+}
+a{color:inherit}
+.wrap{max-width:980px;margin:0 auto;padding:0 18px}
+header.top{background:#fff;border-bottom:1px solid var(--line);position:sticky;top:0;z-index:10}
+.top-inner{display:flex;align-items:center;justify-content:space-between;height:56px}
+.brand{font-weight:800;color:var(--navy);text-decoration:none;letter-spacing:.2px;font-size:17px}
+.top-nav a{margin-left:18px;color:#5a5348;text-decoration:none;font-size:14px}
+.top-nav a:hover{color:var(--navy);text-decoration:underline}
+.hero{
+  background:var(--navy);color:#fff;border-radius:10px;
+  padding:38px 32px 34px;margin:22px 0 18px;
+}
+.kicker{color:var(--amber);font-size:12.5px;letter-spacing:.09em;text-transform:uppercase;margin:0 0 10px;font-weight:600}
+.hero h1{margin:0 0 12px;font-size:34px;line-height:1.22;letter-spacing:.2px}
+.lede{margin:0 0 22px;color:#c9cfe6;font-size:15.5px;max-width:680px}
+.actions{display:flex;gap:10px;flex-wrap:wrap}
+.btn{
+  display:inline-block;padding:10px 18px;border-radius:8px;font-size:14.5px;
+  font-weight:600;text-decoration:none;border:1px solid transparent;
+  transition:opacity .15s,background .15s,border-color .15s,color .15s;
+}
+.btn-primary{background:var(--amber);color:#141a38}
+.btn-primary:hover{opacity:.9}
+.btn-ghost{border-color:#3d466b;color:#fff}
+.btn-ghost:hover{border-color:#fff;background:rgba(255,255,255,.06)}
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.card{
+  display:flex;flex-direction:column;background:#fff;border:1px solid #eee6d8;
+  border-radius:10px;padding:20px 20px 16px;text-decoration:none;color:inherit;
+  transition:transform .15s ease,box-shadow .15s ease,border-color .15s ease;
+}
+.card:hover{transform:translateY(-2px);box-shadow:0 8px 22px rgba(20,26,56,.08);border-color:var(--amber)}
+.card .tag{font-size:12px;color:var(--green);font-weight:700;letter-spacing:.06em;text-transform:uppercase;margin-bottom:8px}
+.card h2{margin:0 0 8px;font-size:19px;line-height:1.35;color:var(--navy)}
+.card p{margin:0 0 14px;font-size:14px;color:#666;flex:1}
+.card .go{font-size:13.5px;color:var(--green);font-weight:600}
+footer.foot{border-top:1px solid var(--line);margin-top:32px;padding:18px 0 30px;color:var(--muted);font-size:12.5px;text-align:center;line-height:1.9}
+footer.foot a{color:var(--green);text-decoration:none}
+footer.foot a:hover{text-decoration:underline}
+@media(max-width:760px){
+  .grid{grid-template-columns:1fr}
+  .hero h1{font-size:27px}
+  .hero{padding:26px 20px}
+  .top-nav a{margin-left:12px}
+}
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div class="wrap top-inner">
+    <a class="brand" href="./">MecoToolkit</a>
+    <nav class="top-nav" aria-label="Site links">
+      <a href="tutorials/">Tutorials</a>
+      <a href="https://github.com/ChiLiubio/MecoToolkit/tree/main/skill/mecotoolkit" target="_blank" rel="noopener">Agent skill</a>
+      <a href="https://github.com/ChiLiubio/MecoToolkit" target="_blank" rel="noopener">GitHub</a>
+      <a href="https://mecotoolkit.com" target="_blank" rel="noopener">mecotoolkit.com</a>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+  <section class="hero">
+    <p class="kicker">Microbiome multi-omics · Desktop + Agent</p>
+    <h1>Interactive microbiome multi-omics analysis</h1>
+    <p class="lede">MecoToolkit is the desktop GUI for the microeco ecosystem — 16S/18S/ITS amplicon data, metabolomics, transcriptomics, metagenomics and the joint analyses in between. It bundles its own R runtime, keeps computations local, and writes reproducible R code next to every result.</p>
+    <div class="actions">
+      <a class="btn btn-primary" href="tutorials/">Browse tutorials →</a>
+      <a class="btn btn-ghost" href="https://mecotoolkit.com" target="_blank" rel="noopener">Download MecoToolkit</a>
+    </div>
+  </section>
+
+  <section class="grid" aria-label="Repository sections">
+    <a class="card" href="tutorials/">
+      <span class="tag">Learn</span>
+      <h2>Tutorials</h2>
+      <p>16 hands-on walkthroughs with screenshots, real results and the R code that reproduces them — from FAPROTAX2 and co-occurrence networks to multi-omics and cloud simulation.</p>
+      <span class="go">Open the tutorial gallery →</span>
+    </a>
+    <a class="card" href="https://github.com/ChiLiubio/MecoToolkit/tree/main/skill/mecotoolkit" target="_blank" rel="noopener">
+      <span class="tag">Automate</span>
+      <h2>Agent skill</h2>
+      <p>Drive the same analysis kernel from an AI agent, headless. JSON requests in, tables and figures on disk, with version checks and explicit errors.</p>
+      <span class="go">Read the skill guide →</span>
+    </a>
+    <a class="card" href="https://mecotoolkit.com" target="_blank" rel="noopener">
+      <span class="tag">Download</span>
+      <h2>Application</h2>
+      <p>Get the Windows installer, check licensing, and see what is new in the current release.</p>
+      <span class="go">Go to mecotoolekit.com →</span>
+    </a>
+  </section>
+
+  <footer class="foot">
+    Repository materials licensed under
+    <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a> ·
+    application free for non-commercial academic use ·
+    <a href="https://github.com/ChiLiubio/MecoToolkit" target="_blank" rel="noopener">GitHub</a> ·
+    <a href="mailto:support@mecotoolkit.com">support@mecotoolkit.com</a>
+  </footer>
+</main>
+
+</body>
+</html>

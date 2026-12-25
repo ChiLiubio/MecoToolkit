@@ -155,25 +155,28 @@ This is the main reason the project exists as an application rather than a set o
 
 ## Tutorials
 
-The tutorial series is being written for this repository. Each chapter is a self-contained walkthrough with the data, the clicks, the resulting figures, and the R code that reproduces them.
+Sixteen hands-on tutorials live in [`tutorials/`](tutorials/). Each is a self-contained walkthrough with screenshots, real results and the R code that reproduces them.
 
-> **Status:** the table below is a roadmap. Chapters are marked as published only when their files are in `tutorials/`.
+**[Browse the tutorial gallery →](https://chiliubio.github.io/MecoToolkit/tutorials/)**
 
-| # | Chapter | What it covers |
+| # | Tutorial | Topic |
 |---|---|---|
-| 01 | Installation and first analysis | Install, load example data, run alpha and beta diversity, export results |
-| 02 | Importing your own data | QIIME2, BIOM-exported TSV and delimited files; metadata and taxonomy; common pitfalls |
-| 03 | From raw table to community structure | Filtering, rarefaction, composition, diversity |
-| 04 | Differential abundance | Choosing among 20+ methods, reading the output, avoiding false positives |
-| 05 | Environmental drivers | RDA/CCA, Mantel tests, variance partitioning |
-| 06 | Co-occurrence networks | Construction, modules, topological roles, group comparison |
-| 07 | Community assembly | Null models, NST, and how to interpret stochasticity |
-| 08 | Functional prediction | FAPROTAX and Tax4Fun2, with the caveats that matter |
-| 09 | Metabolomics and microbe–metabolite links | PLS-DA, KEGG enrichment, MetOrigin |
-| 10 | Transcriptomics | QC, differential expression, enrichment, WGCNA |
-| 11 | Multi-omics integration | DIABLO and PLS-PM on matched samples |
-| 12 | Reproducible reporting | Generated code, parameter logs, and moving results into a paper |
-| 13 | Agent workflows | Prompts, batch runs, and quality gates for AI-driven analysis |
+| 001 | [From Zero to FAPROTAX2: A Complete Functional Prediction Workflow in MecoToolkit (with Screenshots)](https://chiliubio.github.io/MecoToolkit/tutorials/001_FAPROTAX2_tutorial_en.html) | Functional prediction |
+| 002 | [Six Network Methods, Explained: A hands-on Co-occurrence Network Workflow in MecoToolkit](https://chiliubio.github.io/MecoToolkit/tutorials/002_network_methods_en.html) | Co-occurrence networks |
+| 003 | [One Formula, Four Tests: Getting Started with the Multi-Factor Analysis Skill in MecoToolkit](https://chiliubio.github.io/MecoToolkit/tutorials/003_MultiFactor_tutorial_en.html) | Multi-factor analysis |
+| 004 | [Differential Analysis Is More Than Picking a Method: A Hands-on Guide in MecoToolkit](https://chiliubio.github.io/MecoToolkit/tutorials/004_DifferentialAnalysis_tutorial_en.html) | Differential abundance |
+| 005 | [glmm_beta in Practice: Beta Mixed Models for Relative Abundance and Repeated Measures](https://chiliubio.github.io/MecoToolkit/tutorials/005_GLMMbeta_tutorial_en.html) | Beta mixed models |
+| 006 | [Who Produces This Metabolite? A Complete Metabolite Origin Inference Workflow in MecoToolkit](https://chiliubio.github.io/MecoToolkit/tutorials/006_MetaboliteOrigin_tutorial_en.html) | Metabolomics |
+| 009 | [ASV Method Comparison: Don't Let One Method Decide the Conclusion](https://chiliubio.github.io/MecoToolkit/tutorials/009_DiffCompare_tutorial_en.html) | Method comparison |
+| 010 | [Microbiome Batch Correction: Is a 69% Drop in R² Enough?](https://chiliubio.github.io/MecoToolkit/tutorials/010_BatchCorrection_tutorial_en.html) | Batch correction |
+| 011 | [HUMAnN Functional Profiles: From RPK Tables to Pathway Differences](https://chiliubio.github.io/MecoToolkit/tutorials/011_HUMAnN_tutorial_en.html) | Functional profiles (HUMAnN) |
+| 012 | [Bracken Species Abundance: From MPA Import to LEfSe Differences](https://chiliubio.github.io/MecoToolkit/tutorials/012_Bracken_tutorial_en.html) | Species abundance (Bracken) |
+| 014 | [How to Run FEAST Source Tracking: Three-Column Mapping and Unknown](https://chiliubio.github.io/MecoToolkit/tutorials/014_SourceTracking_tutorial_en.html) | Source tracking (FEAST) |
+| 015 | [How to Use the Sample Summary Table: Alpha Metrics and PCoA Axes in One Table](https://chiliubio.github.io/MecoToolkit/tutorials/015_SampleSummaryTable_tutorial_en.html) | Sample summary tables |
+| 016 | [Run Five Analyses at Once and Combine Taxa into One Table](https://chiliubio.github.io/MecoToolkit/tutorials/016_TaxaSummaryTable_tutorial_en.html) | Taxa summary tables |
+| 017 | [Phylogenetic Tree Plot: Making a Readable Tree](https://chiliubio.github.io/MecoToolkit/tutorials/017_PhyloTree_tutorial_en.html) | Phylogenetic trees |
+| 018 | [From Genomes to Dynamic Communities: What Community Metabolic Simulation Actually Computes](https://chiliubio.github.io/MecoToolkit/tutorials/018_CommunitySimulation_tutorial_en.html) | Community simulation |
+| 019 | [Predict Before You Culture: How Steady-State Simulation Predicts Short-Chain Fatty Acids](https://chiliubio.github.io/MecoToolkit/tutorials/019_SteadyState_tutorial_en.html) | Steady-state simulation |
 
 If a topic you need is missing, open an issue — tutorial requests are a useful signal for what to write next.
 

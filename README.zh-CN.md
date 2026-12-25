@@ -34,13 +34,21 @@ MecoToolkit/
 └── tutorials/           # 端到端教程
 ```
 
-| 路径 | 内容 | 状态 |
-|---|---|---|
+| 路径 | 内容 |
+|---|---|
 | `skill/mecotoolkit/` | Agent skill：`SKILL.md`、使用指南（`README.md`）、`scripts/mec.py`、`scripts/mec.R`、参考文档 |
 | `tutorials/` | 带截图、预期输出和生成 R 代码的分步教程 |
 
 
 仓库会分阶段补充内容。欢迎贡献教程和示例，详见 [CONTRIBUTING.md](CONTRIBUTING.md)。
+
+---
+
+## 教程
+
+16 篇实操教程（英文）位于 [`tutorials/`](tutorials/)，每篇都是自包含的单页，带截图、真实结果和可复现的 R 代码。在线浏览：
+
+**[教程目录 →](https://chiliubio.github.io/MecoToolkit/tutorials/)**
 
 ---
 
